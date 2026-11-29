@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; img-src 'self' media: data: blob: https://*.mzstatic.com https://*.dzcdn.net; media-src 'self' media: data: blob:; connect-src 'self' media:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Jewl</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Title bar / top navigation -->
+  <header id="topbar">
+    <div class="brand"><img class="brand-icon" src="icon.png" alt="" />Jewl</div>
+    <nav class="tabs">
+      <button class="tab active" data-view="albums">Albums</button>
+      <button class="tab" data-view="artists">Artists</button>
+      <button class="tab" data-view="songs">Songs</button>
+      <button class="tab" data-view="playlists">Playlists</button>
+      <button class="tab" data-view="folders">Folders</button>
+      <button class="tab" data-view="stats">Stats</button>
+    </nav>
+    <div class="search">
+      <svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.25 4.24-1.42 1.42-4.24-4.25A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+      <input id="search" type="text" placeholder="Search   (Ctrl+F)" spellcheck="false" />
+    </div>
+    <div class="top-actions">
+      <button id="fav-filter" class="icon-btn" title="Show favorites only"></button>
+      <button id="settings-btn" class="icon-btn" title="Settings"></button>
+    </div>
+  </header>
+
+  <!-- Release-type toggles (Albums page) -->
+  <div id="filterbar">
+    <button class="chip" data-kind="single" title="Show only singles"><span class="ck"></span>Singles<span class="n"></span></button>
+    <button class="chip" data-kind="ep" title="Show only EPs"><span class="ck"></span>EPs<span class="n"></span></button>
+    <span class="fb-sep"></span>
+    <button class="chip" id="recent-toggle" title="Show recently played"><span class="ic"></span>Recently played</button>
+    <button class="chip small-chip" id="roulette-chip" title="Album roulette: play a random album you haven't heard in the last 30 days"><span class="ic"></span>Roulette</button>
+    <div class="fb-right">
+      <label class="fb-label" for="sort">Sort</label>
+      <select id="sort" class="fb-select" title="Sort albums">
+        <option value="artist">Artist</option>
+        <option value="title">Album title</option>
+        <option value="year">Release year</option>
+        <option value="added">Recently added</option>
+        <option value="plays">Most played</option>
+      </select>
+      <label class="fb-label" for="group">Group</label>
+      <select id="group" class="fb-select" title="Group albums into sections">
+        <option value="none">None</option>
+        <option value="letter">Artist A–Z</option>
+        <option value="artist">Artist</option>
+        <option value="decade">Decade</option>
+        <option value="year">Release year</option>
+        <option value="added">Month added</option>
+      </select>
+    </div>
+  </div>
+
+  <main id="content">
+    <!-- First-run setup -->
+    <section id="view-setup" class="view hidden">
+      <div class="setup-card">
+        <div class="setup-icon"></div>
+        <h1>Welcome</h1>
+        <p>Choose the folder where your music lives. The app will scan it and build your library.<br>
+          New music you add there later shows up automatically.</p>
+        <button id="setup-choose" class="primary-btn">Choose Music Folder</button>
+        <p class="hint" id="setup-default"></p>
+      </div>
+    </section>
+
+    <!-- Albums (home) -->
+    <section id="view-albums" class="view">
+      <div id="recent-section" class="recent-wrap">
+        <div class="recent-inner">
+          <div class="grid-head"><h2 class="section-title">Recently played</h2>
+            <div class="head-actions"><button class="icon-btn" id="recent-close" title="Hide recently played"></button></div></div>
+          <div id="recent-row" class="album-row"></div>
+        </div>
+      </div>
+      <div class="grid-head">
+        <h2 class="section-title" id="albums-title">All albums</h2>
+        <span class="count" id="albums-count"></span>
+      </div>
+      <div id="album-grid" class="album-grid"></div>
+      <div id="empty-msg" class="empty hidden"></div>
+    </section>
+    <nav id="az-strip" class="hidden" aria-label="Jump to letter"></nav>
+
+    <!-- Artists -->
+    <section id="view-artists" class="view hidden">
+      <aside id="artist-side">
+        <div class="artist-side-head">
+          <span>Artists</span>
+          <button class="icon-btn tiny" id="artist-collapse" title="Collapse the list"></button>
+        </div>
+        <div id="artist-list"></div>
+      </aside>
+      <div id="artist-albums">
+        <div class="ar-hero">
+          <div class="ar-bg" id="ar-bg"></div>
+          <button class="ar-photo" id="ar-photo" title="Change photo"></button>
+          <div class="ar-info">
+            <div class="eyebrow">Artist</div>
+            <h1 class="artist-heading" id="artist-name"></h1>
+            <div class="ar-desc" id="ar-desc"></div>
+            <div class="ar-stats" id="ar-stats"></div>
+            <div class="hero-actions">
+              <button class="primary-btn" id="ar-play"><span class="ic"></span>Play</button>
+              <button class="ghost-btn" id="ar-shuffle"><span class="ic"></span>Shuffle</button>
+              <button class="icon-btn big" id="ar-more" title="More"></button>
+            </div>
+          </div>
+        </div>
+        <div class="ar-body">
+          <div class="ar-split">
+            <section id="ar-top-block">
+              <h3 class="sub-title">Your top songs</h3>
+              <div id="ar-top" class="tracklist compact"></div>
+              <button class="link-btn ar-top-more hidden" id="ar-top-more">Show top 10</button>
+            </section>
+            <section id="ar-about-block">
+              <h3 class="sub-title">About</h3>
+              <div class="ar-about">
+                <p id="ar-bio"></p>
+                <div class="ar-about-links"><button class="link-btn" id="ar-bio-more">Read more</button><a id="ar-wiki" target="_blank">Wikipedia ↗</a></div>
+              </div>
+            </section>
+          </div>
+          <div id="artist-albums-block">
+            <h3 class="sub-title">Albums</h3>
+            <div id="artist-grid" class="album-grid"></div>
+          </div>
+          <div id="artist-singles-block">
+            <h3 class="sub-title">Singles &amp; EPs</h3>
+            <div id="artist-singles" class="album-grid"></div>
+          </div>
+          <section id="ar-appears-block">
+            <h3 class="sub-title">Appears on</h3>
+            <div id="ar-appears" class="tracklist compact"></div>
+          </section>
+          <section id="ar-similar-block">
+            <h3 class="sub-title">Similar artists in your library</h3>
+            <div id="ar-similar" class="ar-similar"></div>
+          </section>
+          <section id="ar-listen-block">
+            <h3 class="sub-title">Your listening</h3>
+            <div class="stat-card ar-listen" id="ar-listen"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Album detail -->
+    <section id="view-album" class="view hidden">
+      <div class="album-hero">
+        <div class="hero-bg"></div>
+        <button class="back-btn" id="album-back" title="Back"></button>
+        <img class="hero-cover" id="hero-cover" alt="" />
+        <div class="hero-info">
+          <div class="eyebrow" id="hero-kind">Album</div>
+          <h1 id="hero-title"></h1>
+          <div class="hero-artist" id="hero-artist"></div>
+          <div class="hero-meta" id="hero-meta"></div>
+          <div class="hero-actions">
+            <button class="primary-btn" id="hero-play"><span class="ic"></span>Play</button>
+            <button class="ghost-btn" id="hero-shuffle"><span class="ic"></span>Shuffle</button>
+            <button class="icon-btn big" id="hero-fav" title="Favorite"></button>
+            <button class="icon-btn big" id="hero-edit" title="Edit album info & cover"></button>
+            <button class="icon-btn big" id="hero-more" title="More"></button>
+          </div>
+        </div>
+      </div>
+      <div id="reorder-bar" class="reorder-bar hidden">
+        <span>Drag songs to put them in order.</span>
+        <button class="ghost-btn small" id="reorder-reset">Use tag order</button>
+        <button class="ghost-btn small" id="reorder-cancel">Cancel</button>
+        <button class="primary-btn small" id="reorder-save">Save order</button>
+      </div>
+      <div id="tracklist" class="tracklist"></div>
+      <div id="more-by" class="more-by hidden">
+        <h2 class="section-title" id="more-by-title"></h2>
+        <div id="more-by-grid" class="album-grid"></div>
+      </div>
+    </section>
+
+    <!-- Songs -->
+    <section id="view-songs" class="view hidden">
+      <div class="grid-head"><h2 class="section-title">Songs</h2><span class="count" id="songs-count"></span>
+        <div class="head-actions"><button class="ghost-btn small" id="songs-shuffle"><span class="ic"></span>Shuffle all</button></div></div>
+      <div class="songs-table">
+        <div class="songs-head" id="songs-head">
+          <div></div>
+          <button data-sort="title">Title</button>
+          <button data-sort="artist">Artist</button>
+          <button data-sort="album">Album</button>
+          <button data-sort="added">Added</button>
+          <button data-sort="plays" class="num">Plays</button>
+          <button data-sort="duration" class="num">Time</button>
+        </div>
+        <div id="songs-body"></div>
+      </div>
+    </section>
+
+    <!-- Playlists -->
+    <section id="view-playlists" class="view hidden">
+      <aside id="playlist-side">
+        <div class="side-head"><span>Smart playlists</span><button class="icon-btn tiny" id="smart-new" title="New smart playlist"></button></div>
+        <div id="smart-list"></div>
+        <div class="side-head"><span>Your playlists</span><button class="icon-btn tiny" id="pl-new" title="New playlist"></button></div>
+        <div id="playlist-list"></div>
+      </aside>
+      <div id="playlist-main">
+        <div id="pl-empty" class="empty">Create a playlist, then add songs from any album with right-click → Add to playlist.</div>
+        <div id="pl-detail" class="hidden">
+          <div class="pl-hero">
+            <div class="pl-mosaic" id="pl-mosaic"></div>
+            <div class="hero-info">
+              <div class="eyebrow" id="pl-kind">Playlist</div>
+              <h1 id="pl-name"></h1>
+              <div class="hero-meta" id="pl-meta"></div>
+              <div class="hero-actions">
+                <button class="primary-btn" id="pl-play"><span class="ic"></span>Play</button>
+                <button class="ghost-btn" id="pl-shuffle"><span class="ic"></span>Shuffle</button>
+                <button class="icon-btn big" id="pl-rename" title="Rename"></button>
+                <button class="icon-btn big" id="pl-delete" title="Delete playlist"></button>
+                <button class="ghost-btn hidden" id="pl-copy" title="Save these songs as a normal playlist you can edit">Save as playlist</button>
+                <button class="ghost-btn hidden" id="pl-hide" title="Hide this smart playlist (bring it back in Settings)">Hide</button>
+              </div>
+            </div>
+          </div>
+          <div id="pl-tracks" class="tracklist"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Folders -->
+    <section id="view-folders" class="view hidden">
+      <div class="folder-head">
+        <div class="crumbs" id="folder-crumbs"></div>
+        <div class="head-actions">
+          <button class="primary-btn small" id="folder-play"><span class="ic"></span>Play folder</button>
+          <button class="ghost-btn small" id="folder-shuffle"><span class="ic"></span>Shuffle</button>
+          <button class="icon-btn" id="folder-open" title="Show in File Explorer"></button>
+        </div>
+      </div>
+      <div class="hint" id="folder-summary"></div>
+      <div id="folder-dirs" class="folder-dirs"></div>
+      <div id="folder-files" class="tracklist"></div>
+    </section>
+
+    <!-- Stats -->
+    <section id="view-stats" class="view hidden">
+      <div class="grid-head">
+        <h2 class="section-title">Listening stats</h2>
+      </div>
+      <div class="week-card">
+        <div class="week-head">
+          <div>
+            <h3>Weekly recap</h3>
+            <div class="sub" id="week-range"></div>
+          </div>
+          <div class="seg" id="week-seg">
+            <button data-week="0">This week</button>
+            <button data-week="1">Last week</button>
+            <button data-week="2">2 weeks ago</button>
+            <button data-week="3">3 weeks ago</button>
+          </div>
+        </div>
+        <div id="week-body"></div>
+      </div>
+      <div class="grid-head overview-title">
+        <h2 class="section-title">Overview</h2>
+        <div class="seg head-actions" id="stats-range">
+          <button data-days="7">7 days</button>
+          <button data-days="30">30 days</button>
+          <button data-days="0">All time</button>
+        </div>
+      </div>
+      <div id="stats-body"></div>
+    </section>
+
+    <!-- Duplicates -->
+    <section id="view-duplicates" class="view hidden">
+      <div class="grid-head">
+        <button class="icon-btn" id="dup-back" title="Back"></button>
+        <h2 class="section-title">Duplicates</h2>
+      </div>
+      <p class="hint">Albums and songs that look like the same release. "Hide" removes an album from the library without touching your files.
+        "Recycle" moves the files to the Recycle Bin (you can restore them from there).</p>
+      <div id="dup-body"></div>
+    </section>
+  </main>
+
+  <!-- Now playing overlay -->
+  <section id="nowplaying" class="hidden">
+    <div class="np-bg"></div>
+    <div class="np-top-actions">
+      <button class="icon-btn" id="np-viz" title="Visualizer on/off"></button>
+      <button class="icon-btn" id="np-close" title="Close (Esc)"></button>
+    </div>
+    <div class="np-body">
+      <div class="np-left">
+        <img id="np-cover" alt="" />
+        <div class="np-title" id="np-title"></div>
+        <div class="np-artist" id="np-artist"></div>
+        <div class="np-badge" id="np-badge"></div>
+      </div>
+      <div class="np-right">
+        <div class="np-queue-head">
+          <h2>Up next</h2>
+          <div class="row-btns">
+            <button class="ghost-btn small" id="np-shuffle-up" title="Shuffle the songs after this one">Shuffle</button>
+            <button class="ghost-btn small" id="np-save" title="Save the whole queue as a playlist">Save as playlist</button>
+            <button class="ghost-btn small" id="np-clear">Clear upcoming</button>
+          </div>
+        </div>
+        <div class="hint np-hint">Drag songs to change the order · right-click for more</div>
+        <div id="np-queue" class="tracklist compact"></div>
+      </div>
+    </div>
+    <canvas id="np-visualizer"></canvas>
+  </section>
+
+  <!-- Focus mode: the current song over the whole window -->
+  <section id="focus" class="hidden">
+    <div class="fx-bg"></div>
+    <div class="fx-shade"></div>
+    <canvas id="focus-viz"></canvas>
+    <div class="fx-top">
+      <button class="icon-btn" id="fx-close" title="Exit focus mode (Esc)"></button>
+      <div class="fx-from" id="fx-from"></div>
+      <button class="icon-btn" id="fx-full" title="Full screen (F11)"></button>
+    </div>
+    <div class="fx-main">
+      <div class="fx-left" id="fx-left">
+        <img id="fx-cover" alt="" />
+        <div class="fx-info">
+          <div class="fx-title" id="fx-title"></div>
+          <div class="fx-artist"><span id="fx-artist" class="link"></span></div>
+          <div class="fx-album"><span id="fx-album" class="link"></span><span id="fx-year"></span></div>
+          <div class="fx-badge" id="fx-badge"></div>
+        </div>
+      </div>
+      <div class="fx-lyrics" id="fx-lyrics-pane">
+        <div class="lyr-scroll" id="lyr-scroll"></div>
+        <div class="lyr-foot" id="lyr-foot"></div>
+      </div>
+    </div>
+    <div class="fx-bottom">
+      <div class="progress-row fx-progress">
+        <span class="time" id="fx-time-cur">0:00</span>
+        <div class="progress" id="fx-progress">
+          <div class="progress-track"><div class="progress-fill" id="fx-fill"></div></div>
+          <div class="progress-knob" id="fx-knob"></div>
+        </div>
+        <span class="time" id="fx-time-dur">0:00</span>
+      </div>
+      <div class="fx-controls">
+        <div class="fx-side">
+          <button class="icon-btn" id="fx-fav" title="Favorite album"></button>
+        </div>
+        <div class="controls">
+          <button class="icon-btn" id="fx-shuffle" title="Shuffle (S)"></button>
+          <button class="icon-btn big" id="fx-prev" title="Previous (Ctrl+Left)"></button>
+          <button class="play-btn big" id="fx-play" title="Play / Pause (Space)"></button>
+          <button class="icon-btn big" id="fx-next" title="Next (Ctrl+Right)"></button>
+          <button class="icon-btn" id="fx-repeat" title="Repeat (R)"></button>
+        </div>
+        <div class="fx-side right">
+          <button class="fx-lyrics-btn" id="fx-lyrics" title="Lyrics (L)"><span class="ic"></span>Lyrics</button>
+          <button class="icon-btn" id="fx-eq" title="Equalizer (E)"></button>
+          <button class="icon-btn" id="fx-viz" title="Visualizer on/off"></button>
+          <button class="icon-btn" id="fx-queue" title="Queue (Q)"></button>
+        </div>
+      </div>
+      <div class="fx-next" id="fx-next-up"></div>
+    </div>
+  </section>
+
+  <!-- Player bar -->
+  <footer id="playerbar">
+    <div class="pb-left">
+      <button class="pb-cover-wrap" id="pb-cover-btn" title="Focus mode (F)">
+        <img id="pb-cover" alt="" />
+      </button>
+      <div class="pb-info">
+        <div class="pb-title-row"><div class="pb-title" id="pb-title" title="Focus mode (F)">Nothing playing</div><span class="quality" id="pb-quality"></span></div>
+        <div class="pb-sub"><span id="pb-artist"></span><span class="sep" id="pb-sep"></span><span id="pb-album" class="link"></span></div>
+      </div>
+      <button class="icon-btn" id="pb-fav" title="Favorite album"></button>
+      <button class="icon-btn" id="btn-focus" title="Focus mode (F)"></button>
+    </div>
+    <div class="pb-center">
+      <div class="controls">
+        <button class="icon-btn" id="btn-shuffle" title="Shuffle (S)"></button>
+        <button class="icon-btn" id="btn-prev" title="Previous (Ctrl+Left)"></button>
+        <button class="play-btn" id="btn-play" title="Play / Pause (Space)"></button>
+        <button class="icon-btn" id="btn-next" title="Next (Ctrl+Right)"></button>
+        <button class="icon-btn" id="btn-repeat" title="Repeat (R)"></button>
+      </div>
+      <div class="progress-row">
+        <span class="time" id="time-cur">0:00</span>
+        <div class="progress" id="progress">
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          <div class="progress-knob" id="progress-knob"></div>
+          <div class="progress-hover" id="progress-hover"></div>
+        </div>
+        <span class="time" id="time-dur">0:00</span>
+      </div>
+    </div>
+    <div class="pb-right">
+      <button class="icon-btn" id="btn-lyrics" title="Lyrics (L)"></button>
+      <button class="icon-btn" id="btn-queue" title="Now playing & queue (Q)"></button>
+      <button class="icon-btn" id="btn-mini" title="Mini player (M)"></button>
+      <button class="icon-btn" id="btn-more" title="More: focus mode, equalizer…"></button>
+      <span class="pb-divider"></span>
+      <button class="icon-btn" id="btn-mute" title="Mute"></button>
+      <div class="volume" id="volume">
+        <div class="progress-track"><div class="progress-fill" id="volume-fill"></div></div>
+        <div class="progress-knob" id="volume-knob"></div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Equalizer panel -->
+  <div id="eq-panel" class="hidden">
+    <div class="eq-head">
+      <div class="eq-title">
+        <h3>Equalizer</h3>
+        <button class="eq-power" id="eq-power" title="Turn the equalizer on or off"><i></i><span>On</span></button>
+      </div>
+      <div class="eq-head-actions">
+        <button class="eq-compare" id="eq-compare" title="Press and hold to hear the music without the equalizer">Hold to hear original</button>
+        <button class="ghost-btn small" id="eq-reset">Reset</button>
+        <button class="icon-btn" id="eq-close" title="Close"></button>
+      </div>
+    </div>
+    <div class="eq-presets" id="eq-presets"></div>
+    <canvas id="eq-canvas"></canvas>
+    <div class="eq-readout" id="eq-readout"></div>
+  </div>
+
+  <!-- Scan progress toast -->
+  <div id="scan-toast" class="hidden">
+    <div class="scan-text" id="scan-text">Scanning…</div>
+    <div class="progress-track"><div class="progress-fill" id="scan-fill"></div></div>
+  </div>
+
+  <!-- Settings modal -->
+  <div id="settings" class="modal hidden">
+    <div class="modal-card">
+      <div class="set-head">
+        <h2>Settings</h2>
+        <div class="seg" id="set-tabs">
+          <button data-page="general" class="active">General</button>
+          <button data-page="info">Shortcuts &amp; info</button>
+        </div>
+      </div>
+      <div class="set-page" data-page="info" hidden>
+        <label>Global hotkeys</label>
+        <p class="hint">These work everywhere in Windows, even while you're gaming or Jewl is in the tray. Click a shortcut to change it.</p>
+        <label class="check"><input type="checkbox" id="hk-enabled" /> Use global hotkeys</label>
+        <div id="hotkey-list" class="hotkey-list"></div>
+        <div class="row-btns"><button class="ghost-btn small" id="hk-reset">Reset to defaults</button></div>
+        <label>In the app</label>
+        <p class="hint">Press <kbd>?</kbd> or <kbd>F1</kbd> anywhere to open this list.</p>
+        <div id="shortcut-list" class="shortcut-list"></div>
+        <label>Tour</label>
+        <div class="row-btns"><button class="ghost-btn small" id="tour-replay">Take the tour again</button></div>
+        <label>About</label>
+        <div class="about-box" id="about-box"></div>
+      </div>
+      <div class="set-page" data-page="general">
+      <label>Music folder</label>
+      <div class="folder-row">
+        <div class="folder-path" id="folder-path">Not set</div>
+        <button class="ghost-btn" id="folder-change">Change…</button>
+      </div>
+      <div class="row-btns">
+        <button class="ghost-btn" id="rescan-btn">Rescan library</button>
+        <button class="ghost-btn" id="covers-btn">Download missing covers</button>
+        <button class="ghost-btn" id="dups-btn">Find duplicates</button>
+        <button class="ghost-btn" id="artists-btn" title="Photos from Deezer, bios from Wikipedia (only artist names are sent)">Refresh artist photos &amp; bios</button>
+        <button class="ghost-btn" id="tagfix-list-btn" title="Albums missing track numbers, a year or a cover">Fix missing tags…</button>
+      </div>
+      <p class="hint" id="lib-stats"></p>
+      <label>Audio output</label>
+      <div class="folder-row">
+        <select class="fb-select wide" id="output-device"></select>
+      </div>
+      <p class="hint" id="output-hint"></p>
+      <label>Theme</label>
+      <div class="seg" id="theme-seg">
+        <button data-theme="dark">Dark</button>
+        <button data-theme="light">Light</button>
+      </div>
+      <label>Player bar color</label>
+      <div class="seg" id="tint-seg">
+        <button data-tint="on">From album art</button>
+        <button data-tint="off">Neutral</button>
+      </div>
+      <label>Background</label>
+      <label class="check"><input type="checkbox" id="bg-tray" /> Keep playing in the tray when I close the window</label>
+      <label class="check"><input type="checkbox" id="bg-login" /> Start Jewl when Windows starts</label>
+      <label class="check indent"><input type="checkbox" id="bg-hidden" /> Start minimized to the tray</label>
+      <p class="hint" id="bg-hint"></p>
+      <label>Smart playlists</label>
+      <div id="smart-settings" class="smart-settings"></div>
+      <label>Discord status</label>
+      <label class="check"><input type="checkbox" id="discord-on" /> Show what I’m listening to on my Discord profile</label>
+      <label class="check"><input type="checkbox" id="discord-art" /> Include album art (looks the cover up on Apple Music)</label>
+      <div class="discord-status" id="discord-status"></div>
+      <p class="hint">Needs the Discord desktop app running on this PC. Your status clears when you pause.</p>
+      </div>
+      <div class="modal-foot"><button class="primary-btn" id="settings-close">Done</button></div>
+    </div>
+  </div>
+
+  <!-- Edit album modal -->
+  <div id="edit-modal" class="modal hidden">
+    <div class="modal-card wide">
+      <h2>Edit album</h2>
+      <p class="hint">Changes are saved in the app. Tick “Also save into the music files” below to write them into the files too.</p>
+      <div class="edit-grid">
+        <div class="edit-cover">
+          <img id="edit-cover-img" alt="" />
+          <button class="ghost-btn small" id="edit-cover-file">Choose image…</button>
+        </div>
+        <div class="edit-fields">
+          <label>Title</label><input class="text-input" id="edit-title" />
+          <label>Album artist</label><input class="text-input" id="edit-artist" />
+          <label>Year</label><input class="text-input" id="edit-year" inputmode="numeric" />
+          <label>Release type</label>
+          <div class="seg" id="edit-kind">
+            <button data-kind="">Auto</button>
+            <button data-kind="album">Album</button>
+            <button data-kind="ep">EP</button>
+            <button data-kind="single">Single</button>
+          </div>
+          <div class="hint" id="edit-kind-hint"></div>
+          <div class="row-btns">
+            <button class="ghost-btn small" id="edit-reorder">Reorder songs…</button>
+            <button class="ghost-btn small" id="edit-reset">Reset all edits</button>
+            <button class="ghost-btn small" id="edit-tagfix">Fix tags from MusicBrainz…</button>
+          </div>
+        </div>
+      </div>
+      <label>Music files</label>
+      <div class="files-box">
+        <div class="files-status" id="files-status"></div>
+        <label class="check"><input type="checkbox" id="write-files" /> Also save these changes into the music files</label>
+        <div class="row-btns">
+          <button class="ghost-btn small hidden" id="write-now">Write saved edits to files now</button>
+          <button class="ghost-btn small hidden" id="undo-write">Undo last file change</button>
+        </div>
+      </div>
+      <label>Find cover online</label>
+      <div class="folder-row">
+        <input class="text-input" id="cover-query" placeholder="Artist and album" spellcheck="false" />
+        <button class="ghost-btn" id="cover-search">Search</button>
+      </div>
+      <div id="cover-results" class="cover-results"></div>
+      <div class="modal-foot">
+        <button class="ghost-btn" id="edit-cancel">Cancel</button>
+        <button class="primary-btn" id="edit-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart playlist rules -->
+  <div id="smart-modal" class="modal hidden">
+    <div class="modal-card wide">
+      <h2 id="smart-modal-title">New smart playlist</h2>
+      <p class="hint">Songs that match all the rules you fill in. It updates by itself as your library and plays change.</p>
+      <div class="rules">
+        <label>Name</label><input class="text-input" id="sr-name" placeholder="e.g. Lossless Yeat" spellcheck="false" />
+        <div class="rule-grid">
+          <div><label>Artist contains</label><input class="text-input" id="sr-artist" spellcheck="false" /></div>
+          <div><label>Album contains</label><input class="text-input" id="sr-album" spellcheck="false" /></div>
+          <div><label>Song title contains</label><input class="text-input" id="sr-title" spellcheck="false" /></div>
+          <div><label>Release type</label>
+            <select class="fb-select wide" id="sr-kind"><option value="">Any</option><option value="album">Albums</option><option value="ep">EPs</option><option value="single">Singles</option></select></div>
+          <div><label>Year from</label><input class="text-input" id="sr-year-from" inputmode="numeric" placeholder="any" /></div>
+          <div><label>Year to</label><input class="text-input" id="sr-year-to" inputmode="numeric" placeholder="any" /></div>
+          <div><label>Played at least (times)</label><input class="text-input" id="sr-min-plays" inputmode="numeric" placeholder="0" /></div>
+          <div><label>Added in the last (days)</label><input class="text-input" id="sr-added-days" inputmode="numeric" placeholder="any" /></div>
+          <div><label>Not played in the last (days)</label><input class="text-input" id="sr-not-played" inputmode="numeric" placeholder="any" /></div>
+          <div><label>Max songs</label><input class="text-input" id="sr-limit" inputmode="numeric" placeholder="100" /></div>
+        </div>
+        <div class="row-btns" style="margin-top:12px">
+          <label class="check"><input type="checkbox" id="sr-lossless" /> Lossless only</label>
+          <label class="check"><input type="checkbox" id="sr-fav" /> Only from favorite albums</label>
+        </div>
+        <label>Order</label>
+        <select class="fb-select wide" id="sr-sort">
+          <option value="plays">Most played first</option>
+          <option value="added">Recently added first</option>
+          <option value="artist">Artist, then album order</option>
+          <option value="title">Song title A–Z</option>
+          <option value="random">Random (reshuffles each time)</option>
+        </select>
+      </div>
+      <div class="smart-preview" id="sr-preview"></div>
+      <div class="modal-foot">
+        <button class="ghost-btn" id="sr-cancel">Cancel</button>
+        <button class="primary-btn" id="sr-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Artist photo picker -->
+  <div id="artist-photo-modal" class="modal hidden">
+    <div class="modal-card wide">
+      <h2 id="ap-title">Artist photo</h2>
+      <div class="folder-row">
+        <input class="text-input" id="ap-query" spellcheck="false" />
+        <button class="ghost-btn" id="ap-search">Search</button>
+      </div>
+      <div id="ap-results" class="cover-results round"></div>
+      <div class="modal-foot">
+        <button class="ghost-btn" id="ap-file">Choose image file…</button>
+        <button class="ghost-btn" id="ap-auto">Use automatic photo</button>
+        <span style="flex:1"></span>
+        <button class="ghost-btn" id="ap-cancel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tag fixer -->
+  <div id="tagfix-modal" class="modal hidden">
+    <div class="modal-card xwide">
+      <h2 id="tf-title">Fix tags</h2>
+      <p class="hint">Looks the album up on MusicBrainz (only the album title and artist are sent). Nothing is written until you click Apply, and you can undo it afterwards.</p>
+      <div class="folder-row">
+        <input class="text-input" id="tf-artist" placeholder="Artist" spellcheck="false" />
+        <input class="text-input" id="tf-album" placeholder="Album" spellcheck="false" />
+        <button class="ghost-btn" id="tf-search">Search</button>
+      </div>
+      <div id="tf-releases" class="tf-releases"></div>
+      <div id="tf-preview" class="tf-preview"></div>
+      <div class="modal-foot">
+        <span class="hint" id="tf-status" style="margin-right:auto"></span>
+        <button class="ghost-btn" id="tf-cancel">Close</button>
+        <button class="primary-btn" id="tf-apply" disabled>Apply to files</button>
+      </div>
+    </div>
+  </div>
+  <div id="tagfix-list" class="modal hidden">
+    <div class="modal-card wide">
+      <h2>Albums with missing tags</h2>
+      <p class="hint">Missing track numbers, year or cover art. Click one to look it up on MusicBrainz.</p>
+      <div id="tfl-body" class="tfl-body"></div>
+      <div class="modal-foot"><button class="ghost-btn" id="tfl-close">Close</button></div>
+    </div>
+  </div>
+
+  <!-- First-run onboarding -->
+  <div id="onboard" class="hidden">
+    <div class="ob-drag"></div>
+    <div class="ob-glow a"></div><div class="ob-glow b"></div>
+    <div class="ob-card">
+      <div id="ob-body"></div>
+      <div class="ob-scan hidden" id="ob-scan"><div class="ob-scan-track"><div id="ob-scan-fill"></div></div><span id="ob-scan-text"></span></div>
+      <div class="ob-foot">
+        <div class="ob-dots" id="ob-dots"></div>
+        <div class="ob-btns" id="ob-btns"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spotlight feature tour -->
+  <div id="tour" class="hidden">
+    <div class="tour-catch"></div>
+    <div id="tour-hole"></div>
+    <div id="tour-card">
+      <div class="tour-step" id="tour-step"></div>
+      <h3 id="tour-title"></h3>
+      <p id="tour-text"></p>
+      <div class="tour-foot">
+        <button class="link-btn" id="tour-skip">Skip tour</button>
+        <div class="ob-btns"><button class="ghost-btn small" id="tour-back">Back</button><button class="primary-btn small" id="tour-next">Next</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Text prompt modal -->
+  <div id="prompt-modal" class="modal hidden">
+    <div class="modal-card small">
+      <h2 id="prompt-title"></h2>
+      <input class="text-input" id="prompt-input" spellcheck="false" />
+      <div class="modal-foot">
+        <button class="ghost-btn" id="prompt-cancel">Cancel</button>
+        <button class="primary-btn" id="prompt-ok">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ctxmenu" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+  <div id="tooltip" class="hidden"></div>
+  <audio id="session-keepalive" loop></audio>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jewl · a gapless music player for Windows</title>
+<meta name="description" content="Jewl is a free, gapless music player for the music on your PC.">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg: #0d0d10; --bg2: #16161b; --line: #26262e; --text: #f2f2f5; --text2: #a9a9b5; --accent: #8b7cff; --pink: #ff7ab6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; overflow-x: hidden; }
+  .glow { position: fixed; width: 640px; height: 640px; border-radius: 50%; filter: blur(110px); opacity: .35; z-index: -1; pointer-events: none; }
+  .glow.a { background: var(--accent); top: -260px; left: -200px; }
+  .glow.b { background: var(--pink); top: 30%; right: -320px; opacity: .2; }
+  main { max-width: 1040px; margin: 0 auto; padding: 72px 24px 40px; }
+  .hero { text-align: center; }
+  .hero img.logo { width: 112px; height: 112px; filter: drop-shadow(0 14px 40px rgba(139,124,255,.55)); }
+  h1 { font-size: clamp(44px, 7vw, 72px); margin: 12px 0 4px; letter-spacing: -1.5px; }
+  .tag { font-size: 20px; color: var(--text2); margin: 0 0 32px; }
+  .dl { display: inline-flex; align-items: center; gap: 10px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 650; font-size: 18px;
+    padding: 15px 30px; border-radius: 999px; box-shadow: 0 12px 40px rgba(139,124,255,.45); transition: transform .15s, filter .15s; }
+  .dl:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  .dl svg { width: 22px; height: 22px; }
+  .sub { color: var(--text2); font-size: 13.5px; margin-top: 14px; }
+  .sub a { color: var(--text2); }
+  .shot { margin: 56px auto 0; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 40px 100px rgba(0,0,0,.6); width: 100%; display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 72px 0; }
+  .card { background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card b { display: block; font-size: 17px; margin-bottom: 4px; }
+  .card span { color: var(--text2); font-size: 14.5px; }
+  .card i { font-style: normal; font-size: 24px; display: block; margin-bottom: 8px; }
+  h2 { font-size: 30px; letter-spacing: -.5px; margin: 0 0 18px; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  ol.steps li { counter-increment: s; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 16px 62px; position: relative; color: var(--text2); }
+  ol.steps li::before { content: counter(s); position: absolute; left: 18px; top: 14px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--pink)); color: #fff; font-weight: 700; }
+  ol.steps b { color: var(--text); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin: 72px 0; }
+  .two img { width: 100%; border-radius: 14px; border: 1px solid var(--line); }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  footer { text-align: center; color: var(--text2); font-size: 13px; padding: 40px 0 60px; }
+  footer a { color: var(--text2); }
+  kbd { background: var(--bg2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; font: 600 12px "Segoe UI", sans-serif; color: var(--text); }
+</style>
+</head>
+<body>
+<div class="glow a"></div><div class="glow b"></div>
+<main>
+  <section class="hero">
+    <img class="logo" src="icon.png" alt="">
+    <h1>Jewl</h1>
+    <p class="tag">A gapless music player for the music on your PC.</p>
+    <a class="dl" id="download" href="#">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5v2Zm7-3 6-6-1.41-1.41L13 13.17V4h-2v9.17L7.41 9.59 6 11l6 6Z"/></svg>
+      Download for Windows
+    </a>
+    <div class="sub">Free · Windows 10 / 11 (64-bit) · <a id="zip" href="#">Portable zip</a> · <a id="source" href="#">Source code</a></div>
+    <img class="shot" src="screenshot-tour.png" alt="Jewl's album library">
+  </section>
+
+  <section class="grid">
+    <div class="card"><i>💿</i><b>Gapless</b><span>Albums play exactly as recorded, with no gaps between songs.</span></div>
+    <div class="card"><i>🎤</i><b>Synced lyrics</b><span>Lyrics scroll with the song in a full-window focus mode.</span></div>
+    <div class="card"><i>📊</i><b>Weekly recap</b><span>Your listening time, top artists and albums, week by week.</span></div>
+    <div class="card"><i>🎚️</i><b>EQ & visualizer</b><span>A 10-band equalizer drawn over the live sound, plus a visualizer.</span></div>
+    <div class="card"><i>🎮</i><b>Global hotkeys</b><span>Skip songs while gaming: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd>. Change them however you like.</span></div>
+    <div class="card"><i>💬</i><b>Discord status</b><span>Show "Listening to Jewl" with the song on your profile, or turn it off.</span></div>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>Install in a minute</h2>
+      <ol class="steps">
+        <li><b>Download</b> and double-click <b>Jewl-Setup.exe</b>. It installs in seconds, no admin needed.</li>
+        <li>If Windows warns you, click <b>More info → Run anyway</b> (the app just isn't signed with a paid certificate).</li>
+        <li>Jewl finds your <b>Music</b> folder and shows you around. Uninstall any time from Windows Settings → Apps.</li>
+      </ol>
+    </div>
+    <img src="screenshot-welcome.png" alt="Jewl's welcome screen">
+  </section>
+
+  <section class="two">
+    <img src="screenshot-nowplaying.png" alt="Now playing with the queue">
+    <div>
+      <h2>Your files, your PC</h2>
+      <p style="color:var(--text2)">Jewl plays MP3, FLAC, WAV, AAC/M4A, OGG, Opus and Apple Lossless straight from your music folder. It doesn't stream,
+        doesn't need an account, and never moves your files. It only goes online for lyrics, artist photos, covers and your Discord status,
+        and only sends the song or artist name.</p>
+    </div>
+  </section>
+</main>
+<footer>Made with 💎 · <a id="releases" href="#">All releases</a> · MIT license</footer>
+<script>
+  // Works out the GitHub repo from this page's address (username.github.io/repo), so nothing needs editing.
+  const user = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : null;
+  const repo = location.pathname.split('/').filter(Boolean)[0];
+  if (user && repo) {
+    const base = `https://github.com/${user}/${repo}`;
+    document.getElementById('download').href = `${base}/releases/latest/download/Jewl-Setup.exe`;
+    document.getElementById('zip').href = `${base}/releases/latest/download/Jewl-windows.zip`;
+    document.getElementById('source').href = base;
+    document.getElementById('releases').href = `${base}/releases`;
+  }
+</script>
+</body>
+</html>
