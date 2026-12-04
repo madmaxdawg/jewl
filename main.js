@@ -398,6 +398,9 @@ function registerIpc() {
     send('lib:changed');
     return r;
   });
+  ipcMain.handle('song:getEdit', (_e, id) => library.getSongEdit(id));
+  ipcMain.handle('song:write', async (_e, id, info) => { const r = await library.writeSong(id, info); if (r.written) send('lib:changed'); return r; });
+  ipcMain.handle('song:undo', async (_e, id) => { const r = await library.undoSongWrite(id); if (r.restored) send('lib:changed'); return r; });
   ipcMain.handle('album:setTrackOrder', (_e, id, ids) => library.setTrackOrder(id, ids));
   ipcMain.handle('album:resetTrackOrder', (_e, id) => library.resetTrackOrder(id));
   ipcMain.handle('album:searchCovers', async (_e, id, query) => {

@@ -22,6 +22,7 @@ export function readSnapshot(filePath) {
     const t = f.tag;
     return {
       title: t.title ?? null,
+      artists: [...(t.performers || [])],
       album: t.album ?? null,
       albumArtists: [...(t.albumArtists || [])],
       year: t.year || 0,
@@ -43,6 +44,7 @@ export function writeTags(filePath, changes) {
     if (main !== undefined) f.getTag(main, true);
     const t = f.tag;
     if ('title' in changes) t.title = changes.title ?? undefined;
+    if ('artists' in changes) t.performers = changes.artists || [];
     if ('album' in changes) t.album = changes.album ?? undefined;
     if ('albumArtists' in changes) t.albumArtists = changes.albumArtists || [];
     if ('year' in changes) t.year = changes.year || 0;

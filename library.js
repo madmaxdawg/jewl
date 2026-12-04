@@ -413,6 +413,46 @@ export class Library {
     return { written, failed, newId };
   }
 
+  // ---------- editing one song ----------
+  /** The song's own tags as the file has them (not the album's app-only edits). */
+  getSongEdit(trackId) {
+    const t = this.get('SELECT id, path, title, artist, albumartist, album, year, track_no, disc_no, album_id FROM tracks WHERE id=?', [trackId]);
+    if (!t) return null;
+    const b = this.latestBackup(songBackupKey(t.path));
+    return { ...t, backupAt: b?.created_at || null };
+  }
+
+  /** Writes { title?, artist?, album?, albumArtist?, year?, track?, disc? } into one file. Only keys present change; '' clears. */
+  async writeSong(trackId, info) {
+    const t = this.get('SELECT path, album_id FROM tracks WHERE id=?', [trackId]);
+    if (!t) return { written: 0, failed: [{ error: 'Song not found' }] };
+    const str = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
+    const num = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : 0; };
+    const snap = readSnapshot(t.path);
+    const ch = {};
+    if ('title' in info) ch.title = str(info.title);
+    if ('artist' in info) ch.artists = str(info.artist) ? [str(info.artist)] : [];
+    if ('album' in info) ch.album = str(info.album);
+    if ('albumArtist' in info) ch.albumArtists = str(info.albumArtist) ? [str(info.albumArtist)] : [];
+    if ('year' in info) ch.year = num(info.year);
+    if ('track' in info) { ch.track = num(info.track); ch.trackCount = ch.track && snap.trackCount >= ch.track ? snap.trackCount : 0; }
+    if ('disc' in info) { ch.disc = num(info.disc); ch.discCount = ch.disc && snap.discCount >= ch.disc ? snap.discCount : 0; }
+    if (!Object.keys(ch).length) return { written: 0, failed: [], nothing: true };
+    this.backupTags(songBackupKey(t.path), [t.path]);
+    try { writeTags(t.path, ch); } catch (e) { return { written: 0, failed: [{ path: t.path, error: e.message }] }; }
+    const newId = await this.reindexAlbum(t.album_id, [t.path]);
+    this.rebuildAlbums();
+    this.save(true);
+    return { written: 1, failed: [], oldAlbumId: t.album_id, newId };
+  }
+
+  async undoSongWrite(trackId) {
+    const p = this.trackPath(trackId);
+    if (!p) return { nothing: true };
+    const oldAlbumId = this.get('SELECT album_id FROM tracks WHERE id=?', [trackId])?.album_id;
+    return { ...(await this.undoFileWrite(songBackupKey(p))), oldAlbumId };
+  }
+
   /** Albums with missing track numbers, year or cover (for the tag fixer list). */
   albumsNeedingTags() {
     return this.all(`SELECT a.id, a.title, a.artist, a.year, a.cover IS NOT NULL AS has_cover, a.cover_v, a.track_count,
@@ -436,6 +476,7 @@ export class Library {
           track: f.track, trackCount: f.trackCount, disc: f.disc, discCount: f.discCount,
           ...('releaseType' in f ? { releaseType: f.releaseType } : {}),
           ...('title' in f && f.title != null ? { title: f.title } : {}),
+          ...(Array.isArray(f.artists) ? { artists: f.artists } : {}),
           pictures: f.pictures.map((h) => pics[h]).filter(Boolean),
         });
         restored++;
@@ -806,6 +847,9 @@ function classify({ custom, tagTypes, title, folder, count, duration }) {
 }
 
 // Tag text can contain invisible byte-order marks, and ID3v2.4 stores several values separated by NUL.
+// Song backups share the tag_backups table, keyed by file instead of album.
+function songBackupKey(p) { return 'song-' + crypto.createHash('sha1').update(path.resolve(p).toLowerCase()).digest('hex'); }
+
 function cleanTag(s) {
   if (s == null) return null;
   const parts = String(s).split('\0').map((p) => p.replace(/[﻿​‎‏]/g, '').trim()).filter(Boolean);

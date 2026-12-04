@@ -569,6 +569,30 @@
     </div>
   </div>
 
+  <!-- Edit one song -->
+  <div id="song-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Edit song info</h2>
+      <p class="hint" id="song-file"></p>
+      <div class="song-grid">
+        <div class="full"><label for="song-title">Title</label><input class="text-input" id="song-title" spellcheck="false" /></div>
+        <div class="full"><label for="song-artist">Artist</label><input class="text-input" id="song-artist" spellcheck="false" /></div>
+        <div class="full"><label for="song-album">Album</label><input class="text-input" id="song-album" spellcheck="false" /></div>
+        <div class="full"><label for="song-albumartist">Album artist</label><input class="text-input" id="song-albumartist" spellcheck="false" placeholder="Same as the artist" /></div>
+        <div><label for="song-track">Track #</label><input class="text-input" id="song-track" inputmode="numeric" /></div>
+        <div><label for="song-disc">Disc #</label><input class="text-input" id="song-disc" inputmode="numeric" /></div>
+        <div><label for="song-year">Year</label><input class="text-input" id="song-year" inputmode="numeric" /></div>
+      </div>
+      <p class="hint" id="song-note">Saved straight into the music file, so other players see it too. The old tags are backed up first.</p>
+      <div class="modal-foot">
+        <button class="ghost-btn hidden" id="song-undo">Undo last change</button>
+        <span class="spacer"></span>
+        <button class="ghost-btn" id="song-cancel">Cancel</button>
+        <button class="primary-btn" id="song-save">Save</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Smart playlist rules -->
   <div id="smart-modal" class="modal hidden">
     <div class="modal-card wide">

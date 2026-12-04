@@ -26,7 +26,7 @@ Jewl doesn't stream anything and never moves your files.
 - **Equalizer, visualizer, mini player** and a choice of output device.
 - **Discord status**: "Listening to Jewl" on your profile (you can turn it off).
 - **Global hotkeys**: control music while gaming (Ctrl+Alt+P, Ctrl+Alt+→ …), customizable.
-- **Tag tools**: edit album info, fix track numbers and years from MusicBrainz, find duplicates.
+- **Tag tools**: edit album and song info, fix track numbers and years from MusicBrainz, find duplicates.
 
 <p align="center"><img src="docs/screenshot-nowplaying.png" width="800" alt="Now playing with the queue and visualizer"></p>
 
@@ -71,6 +71,9 @@ Settings → Shortcuts & info → *Take the tour again*.
   You're asked to confirm, the current tags are backed up first (`%APPDATA%\Music Player\tag-backups`), and
   *Undo file change* puts the originals back. Only the tags change; the audio data is never touched.
   Supported: MP3, FLAC, M4A/ALAC, WAV, OGG/Opus. A custom song order is written as track numbers 1, 2, 3… on disc 1.
+- **Edit song info** (right-click any song → *Edit song info…*): change one song's title, artist, album, album artist,
+  track and disc number, and year. It's saved straight into that music file (the old tags are backed up first), and
+  *Undo last change* in the same window puts them back. Changing the album name moves the song to that album.
 - **Artists**: a page per artist with a photo, bio, your top songs, discography (albums, then singles & EPs),
   "Appears on" (songs where they're featured on someone else's release), similar artists from your library, and a
   monthly listening chart. Photos and similar artists come from Deezer; bios come from Wikipedia. Only artist names

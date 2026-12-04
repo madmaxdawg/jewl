@@ -949,3 +949,11 @@ body.mini #btn-focus { display: none; }
 #tour .link-btn:hover { color: var(--text); }
 #tour-back:disabled { visibility: hidden; }
 .ob-logo { display: block; margin: 0 auto; }
+
+/* Edit one song */
+.song-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; }
+.song-grid .full { grid-column: 1 / -1; }
+.song-grid label { margin-top: 14px !important; }
+#song-file { word-break: break-all; margin-top: -10px; }
+#song-note { margin-top: 18px; }
+#song-modal .modal-foot .spacer { flex: 1; }

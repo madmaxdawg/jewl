@@ -1297,6 +1297,7 @@ function trackMenu(t, x, y, opts = {}) {
     ...(opts.extra || []),
     '-',
     !opts.noAlbumLink && { icon: I.album, label: 'Go to album', fn: () => openAlbum(t.album_id) },
+    { icon: I.edit, label: 'Edit song info…', fn: () => openEditSong(t.id) },
     { icon: I.folder, label: 'Show in folder', fn: () => api.showTrackFile(t.id) },
   ].filter(Boolean));
 }
@@ -1358,6 +1359,7 @@ document.addEventListener('keydown', (e) => {
     if (!$('#tagfix-modal').classList.contains('hidden')) return closeTagFix();
     if (!$('#tagfix-list').classList.contains('hidden')) return $('#tagfix-list').classList.add('hidden');
     if (eqUI.isOpen()) return eqUI.close();
+    if (!$('#song-modal').classList.contains('hidden')) return closeEditSong();
     if (!$('#edit-modal').classList.contains('hidden')) return closeEdit();
     if (!$('#settings').classList.contains('hidden')) return closeSettings();
     if (typing) { e.target.blur(); return; }
@@ -1837,6 +1839,75 @@ $('#edit-reset').onclick = async () => {
 };
 $('#edit-reorder').onclick = async () => { const id = editAlbumId; closeEdit(); await openAlbum(id); enterReorder(); };
 $('#hero-edit').onclick = () => state.detailAlbum && openEditAlbum(state.detailAlbum.id);
+
+// ---------------------------------------------------------------------------
+// Edit one song (written straight into its file)
+// ---------------------------------------------------------------------------
+const SONG_FIELDS = { title: 'title', artist: 'artist', album: 'album', albumArtist: 'albumartist', track: 'track_no', disc: 'disc_no', year: 'year' };
+const songInput = (k) => $(`#song-${k.toLowerCase()}`);
+let editSong = null;
+async function openEditSong(id) {
+  const t = await api.getSongEdit(id);
+  if (!t) { toast('Couldn’t find that song'); return; }
+  editSong = t;
+  for (const [k, col] of Object.entries(SONG_FIELDS)) songInput(k).value = t[col] ?? '';
+  $('#song-file').textContent = t.path;
+  syncSongUndo();
+  $('#song-modal').classList.remove('hidden');
+  songInput('title').focus();
+  songInput('title').select();
+}
+function syncSongUndo() {
+  const u = $('#song-undo');
+  u.classList.toggle('hidden', !editSong?.backupAt);
+  if (editSong?.backupAt) u.title = `Put back the tags this file had before ${new Date(editSong.backupAt).toLocaleString()}`;
+}
+function closeEditSong() { $('#song-modal').classList.add('hidden'); editSong = null; }
+// The song may have moved to another album (new album name), so refresh what's on screen.
+async function afterSongWrite(id, r) {
+  await loadAlbums();
+  state.songs = null;
+  if (state.view === 'album' && state.detailAlbum?.id === r.oldAlbumId) {
+    openAlbum(state.albumById.has(r.oldAlbumId) ? r.oldAlbumId : r.newId, true);
+  }
+  const [fresh] = await api.getTracks([id]);
+  if (fresh) for (const q of state.queue) if (q.id === id) Object.assign(q, fresh);
+  updateNowPlaying();
+}
+$('#song-save').onclick = async () => {
+  if (!editSong) return;
+  const info = {};
+  for (const [k, col] of Object.entries(SONG_FIELDS)) {
+    const v = songInput(k).value.trim();
+    if (v !== String(editSong[col] ?? '')) info[k] = v;
+  }
+  if ('title' in info && !info.title) { toast('The title can’t be empty'); return; }
+  for (const k of ['track', 'disc', 'year']) if (info[k] && !/^\d+$/.test(info[k])) { toast(`${k === 'year' ? 'Year' : k === 'track' ? 'Track #' : 'Disc #'} must be a number`); return; }
+  if (!Object.keys(info).length) { closeEditSong(); return; }
+  const id = editSong.id, btn = $('#song-save');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const r = await api.writeSong(id, info);
+    if (r.failed?.length) { toast(`Couldn’t change the file (in use or read-only?): ${r.failed[0].error}`); return; }
+    closeEditSong();
+    toast('Song info saved');
+    await afterSongWrite(id, r);
+  } catch (e) { toast(`Couldn’t save: ${e.message}`); }
+  finally { btn.disabled = false; btn.textContent = 'Save'; }
+};
+$('#song-undo').onclick = async () => {
+  if (!editSong) return;
+  const id = editSong.id;
+  const r = await api.undoSongWrite(id);
+  if (r.failed?.length) { toast(`Couldn’t restore the file: ${r.failed[0].error}`); return; }
+  if (!r.restored) { toast('Nothing to undo'); return; }
+  toast('Restored the previous song info');
+  await afterSongWrite(id, r);
+  openEditSong(id);
+};
+$('#song-cancel').onclick = closeEditSong;
+$('#song-modal').addEventListener('click', (e) => { if (e.target.id === 'song-modal') closeEditSong(); });
+$('#song-modal').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) $('#song-save').click(); });
 
 // ---------------------------------------------------------------------------
 // Songs view
