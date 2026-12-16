@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Tray, Menu, nativeImage, globalShortcut, session } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Tray, Menu, nativeImage, globalShortcut, session, clipboard } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
@@ -254,6 +254,11 @@ function registerProtocol() {
       if (!a?.image || !fs.existsSync(a.image)) return new Response('Not found', { status: 404, headers: CORS });
       return serveImage(a.image, size, thumbKey('artist', a.key, a.image_v));
     }
+    if (url.hostname === 'banner') {
+      const p = library.albumBanner(id);
+      if (!p || !fs.existsSync(p)) return new Response('Not found', { status: 404, headers: CORS });
+      return serveImage(p, 0); // full size: it's stretched across the whole window
+    }
     if (url.hostname === 'cover') {
       const p = library.albumCover(id);
       if (!p || !fs.existsSync(p)) return new Response('Not found', { status: 404, headers: CORS });
@@ -416,6 +421,48 @@ function registerIpc() {
     changed();
     return true;
   });
+  ipcMain.handle('album:setLook', (_e, id, look) => { library.setAlbumLook(id, look); changed(); });
+  ipcMain.handle('album:setBannerFile', async (_e, id) => {
+    const r = await dialog.showOpenDialog(win, { title: 'Choose banner image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const file = r.filePaths[0];
+    const ext = path.extname(file).toLowerCase().replace('.jpeg', '.jpg');
+    const { width, height } = nativeImage.createFromPath(file).getSize();
+    await library.setAlbumBanner(id, fs.readFileSync(file), ext);
+    changed();
+    return { width, height };
+  });
+  // Paste a picture from the clipboard as the cover or banner: a copied image (screenshot, "Copy image" in a
+  // browser) or a copied image file from File Explorer.
+  ipcMain.handle('album:pasteImage', async (_e, id, target) => {
+    // Electron 45's clipboard works like the web one: a list of items, each with MIME types.
+    let data = null, ext = '.jpg', width = 0, height = 0;
+    for (const item of await clipboard.read()) {
+      const imgType = item.types.find((t) => /^image\/(png|jpeg|jpg|bmp|gif|webp)$/.test(t));
+      if (imgType) {
+        const img = nativeImage.createFromBuffer(Buffer.from(await (await item.getType(imgType)).arrayBuffer()));
+        if (img.isEmpty()) continue;
+        ({ width, height } = img.getSize());
+        data = img.toJPEG(92);
+        break;
+      }
+      if (item.types.includes('text/uri-list')) {
+        const uri = (await (await item.getType('text/uri-list')).text()).split(/\r?\n/).find((l) => l.startsWith('file:'));
+        const file = uri && fileURLToPath(uri);
+        if (!file || !/\.(jpe?g|png|webp)$/i.test(file) || !fs.existsSync(file)) continue;
+        data = fs.readFileSync(file);
+        ext = path.extname(file).toLowerCase().replace('.jpeg', '.jpg');
+        ({ width, height } = nativeImage.createFromPath(file).getSize());
+        break;
+      }
+    }
+    if (!data) return { error: 'There’s no picture on the clipboard. Copy an image first.' };
+    if (target === 'banner') await library.setAlbumBanner(id, data, ext);
+    else await library.setCustomCover(id, data, ext);
+    changed();
+    return { width, height };
+  });
+  ipcMain.handle('album:removeBanner', (_e, id) => { library.removeAlbumBanner(id); changed(); });
   ipcMain.handle('album:downloadMissingCovers', async () => {
     const missing = library.albumsMissingCovers();
     let found = 0;

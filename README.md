@@ -71,6 +71,10 @@ Settings → Shortcuts & info → *Take the tour again*.
   You're asked to confirm, the current tags are backed up first (`%APPDATA%\Music Player\tag-backups`), and
   *Undo file change* puts the originals back. Only the tags change; the audio data is never touched.
   Supported: MP3, FLAC, M4A/ALAC, WAV, OGG/Opus. A custom song order is written as track numbers 1, 2, 3… on disc 1.
+- **Album page look** (Edit album → *Album page look*): pick your own colour for the album page instead of the one taken
+  from the cover, and add a **banner** image that fills the area behind the cover and title (a position slider picks
+  which part shows). Copied a picture? Click *Paste*, or press Ctrl+V in Edit album and choose cover or banner. Best banner size: at least 2560 × 800 (about 3:1); the edges get trimmed depending on the window size.
+  Settings → *Album colour across the app* tints the whole app in the playing album's colour (or the open album's, on its page).
 - **Edit song info** (right-click any song → *Edit song info…*): change one song's title, artist, album, album artist,
   track and disc number, and year. It's saved straight into that music file (the old tags are backed up first), and
   *Undo last change* in the same window puts them back. Changing the album name moves the song to that album.

@@ -57,7 +57,8 @@ CREATE TABLE IF NOT EXISTS tag_backups(id INTEGER PRIMARY KEY AUTOINCREMENT, alb
 const MIGRATIONS = {
   tracks: { custom_pos: 'INTEGER', raw_codec: 'TEXT', release_type: 'TEXT' },
   albums: { custom_title: 'TEXT', custom_artist: 'TEXT', custom_year: 'INTEGER', custom_cover: 'TEXT', hidden: 'INTEGER DEFAULT 0',
-    kind: 'TEXT', kind_source: 'TEXT', custom_kind: 'TEXT' },
+    kind: 'TEXT', kind_source: 'TEXT', custom_kind: 'TEXT',
+    custom_color: 'TEXT', custom_banner: 'TEXT', banner_pos: 'INTEGER', banner_v: 'INTEGER' },
 };
 const SCAN_VERSION = 6; // bump to force every file to be re-read
 // Codecs Chromium can decode itself; anything else is converted by ffmpeg on the fly.
@@ -144,6 +145,7 @@ export class Library {
   // ---------- queries ----------
   getAlbums(includeHidden = false) {
     return this.all(`SELECT id,title,artist,year,cover IS NOT NULL AS has_cover,cover_v,added_at,favorite,play_count,last_played,track_count,duration,codec,lossless,bits,sample_rate,bitrate,hidden,kind,kind_source,custom_kind,
+      custom_color, custom_banner IS NOT NULL AS has_banner, banner_pos, banner_v,
       (custom_title IS NOT NULL OR custom_artist IS NOT NULL OR custom_year IS NOT NULL) AS edited
       FROM albums ${includeHidden ? '' : 'WHERE hidden=0'}`);
   }
@@ -288,6 +290,29 @@ export class Library {
     this.run('UPDATE albums SET custom_cover=?, cover=?, cover_v=? WHERE id=?', [file, file, Date.now(), albumId]);
     this.save();
   }
+  // ---------- album page look: colour + banner ----------
+  /** look = { color?: '#rrggbb' | null, bannerPos?: 0-100 } — only keys present change. */
+  setAlbumLook(albumId, look) {
+    if ('color' in look) this.run('UPDATE albums SET custom_color=? WHERE id=?', [/^#[0-9a-f]{6}$/i.test(look.color || '') ? look.color.toLowerCase() : null, albumId]);
+    if ('bannerPos' in look) this.run('UPDATE albums SET banner_pos=? WHERE id=?', [Math.max(0, Math.min(100, Math.round(+look.bannerPos || 0))), albumId]);
+    this.save();
+  }
+  async setAlbumBanner(albumId, data, ext) {
+    this.removeAlbumBanner(albumId, false);
+    const v = Date.now();
+    const file = path.join(this.coverDir, `${albumId}-banner-${v}${ext}`);
+    await fsp.writeFile(file, data);
+    this.run('UPDATE albums SET custom_banner=?, banner_v=?, banner_pos=COALESCE(banner_pos, 50) WHERE id=?', [file, v, albumId]);
+    this.save();
+  }
+  removeAlbumBanner(albumId, save = true) {
+    const old = this.get('SELECT custom_banner FROM albums WHERE id=?', [albumId])?.custom_banner;
+    if (old) fs.rmSync(old, { force: true });
+    this.run('UPDATE albums SET custom_banner=NULL, banner_v=NULL WHERE id=?', [albumId]);
+    if (save) this.save();
+  }
+  albumBanner(id) { return this.get('SELECT custom_banner FROM albums WHERE id=?', [id])?.custom_banner || null; }
+
   // ---------- writing edits into the music files ----------
   /** What would be written for this album (app-only edits that aren't in the files yet). */
   pendingFileChanges(albumId) {
@@ -756,7 +781,7 @@ export class Library {
       if (!groups.has(t.album_id)) groups.set(t.album_id, []);
       groups.get(t.album_id).push(t);
     }
-    const old = new Map(this.all('SELECT id,favorite,play_count,last_played,custom_title,custom_artist,custom_year,custom_cover,hidden,custom_kind FROM albums').map((r) => [r.id, r]));
+    const old = new Map(this.all('SELECT id,favorite,play_count,last_played,custom_title,custom_artist,custom_year,custom_cover,hidden,custom_kind,custom_color,custom_banner,banner_pos,banner_v FROM albums').map((r) => [r.id, r]));
     this.db.exec('BEGIN');
     this.run('DELETE FROM albums');
     for (const [id, ts] of groups) {
@@ -794,6 +819,11 @@ export class Library {
         o?.custom_title || null, o?.custom_artist || null, o?.custom_year || null, customCover, o?.hidden || 0,
         kind, kindSource, o?.custom_kind || null,
       ]);
+      // Page look (colour + banner) is the user's own, so it survives rescans.
+      if (o && (o.custom_color || o.custom_banner || o.banner_pos != null)) {
+        const banner = o.custom_banner && fs.existsSync(o.custom_banner) ? o.custom_banner : null;
+        this.run('UPDATE albums SET custom_color=?, custom_banner=?, banner_pos=?, banner_v=? WHERE id=?', [o.custom_color, banner, o.banner_pos, banner ? o.banner_v : null, id]);
+      }
     }
     this.db.exec('COMMIT');
   }

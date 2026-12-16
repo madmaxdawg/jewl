@@ -37,6 +37,10 @@ contextBridge.exposeInMainWorld('api', {
   setCoverUrl: inv('album:setCoverUrl'),
   setCoverFile: inv('album:setCoverFile'),
   downloadMissingCovers: inv('album:downloadMissingCovers'),
+  setAlbumLook: inv('album:setLook'),
+  setBannerFile: inv('album:setBannerFile'),
+  removeBanner: inv('album:removeBanner'),
+  pasteAlbumImage: inv('album:pasteImage'),
   // playlists
   getPlaylists: inv('pl:list'),
   createPlaylist: inv('pl:create'),

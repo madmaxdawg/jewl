@@ -549,6 +549,7 @@ function showView(view) {
   if (view === 'stats') renderStats();
   if (view === 'duplicates') renderDuplicates();
   if (view !== 'album' && view !== 'setup') recordNav(view === 'artists' ? { view, artist: state.artist } : { view });
+  refreshColors();
 }
 
 function rerenderCurrentView() {
@@ -594,7 +595,9 @@ async function openAlbum(id, keepScroll = false) {
   ].filter(Boolean).map(esc).join(' · ') + ' ' + badgeHtml(a);
   updateHeroFav();
   view.style.removeProperty('--hero-rgb');
-  analyzeCover(a).then((c) => { if (c && state.detailAlbum?.id === a.id) view.style.setProperty('--hero-rgb', c.tintHero.join(',')); });
+  albumPalette(a).then((c) => { if (c && state.detailAlbum?.id === a.id) view.style.setProperty('--hero-rgb', c.tintHero.join(',')); });
+  renderHeroBanner(a);
+  refreshColors();
 
   renderTracklist();
   renderMoreBy(a);
@@ -885,13 +888,10 @@ function updateNowPlaying() {
   updateFocus();
   document.title = t ? `${t.title} · ${t.artist}` : 'Jewl';
 
+  refreshColors();
   if (a) {
-    analyzeCover(a).then((c) => {
-      if (current()?.album_id !== a.id) return;
-      applyColors(c);
-      setMediaMetadata(t, c?.dataUrl);
-    });
-  } else { applyColors(null); }
+    analyzeCover(a).then((c) => { if (current()?.album_id === a.id) setMediaMetadata(t, c?.dataUrl); });
+  }
   setMediaMetadata(t, null);
 }
 
@@ -973,9 +973,49 @@ function analyzeCover(album) {
   return p;
 }
 
-function applyColors(c) {
+// Colours for an album: your custom colour if you picked one, otherwise worked out from the cover.
+function paletteFromRgb(rgb) {
+  const [h, s] = rgbToHsl(...rgb);
+  return {
+    accentDark: hslToRgb(h, Math.max(s, 0.45), 0.68),
+    accentLight: hslToRgb(h, Math.max(s, 0.5), 0.42),
+    tintDark: hslToRgb(h, Math.min(s, 0.7), 0.22),
+    tintLight: hslToRgb(h, Math.min(s, 0.7), 0.86),
+    tintHero: rgb,
+    gray: s < 0.08,
+  };
+}
+const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const rgbToHex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+function albumPalette(a) {
+  if (a?.custom_color) return Promise.resolve(paletteFromRgb(hexToRgb(a.custom_color)));
+  return analyzeCover(a);
+}
+// One place decides the app's colours. With "album colour across the app" on: the album page you're on,
+// else the playing album. Off: the playing album (when the player bar follows the album art).
+let colorToken = 0;
+function refreshColors() {
+  const t = current();
+  const playing = t && state.albumById.get(t.album_id);
+  // With sync on: the open album's colour on its page, the playing album's colour everywhere else.
+  const syncA = state.albumSync ? ((state.view === 'album' && state.detailAlbum) || playing || null) : null;
+  const src = syncA || playing;
+  const token = ++colorToken;
+  if (!syncA) document.body.classList.remove('album-sync');
+  if (!src) { applyColors(null); return; }
+  albumPalette(src).then((c) => {
+    if (token !== colorToken) return;
+    if (syncA) {
+      document.body.classList.toggle('album-sync', !!c);
+      if (c) document.documentElement.style.setProperty('--sync-rgb', (state.theme === 'light' ? c.tintLight : c.tintDark).join(','));
+    }
+    applyColors(c, !!syncA);
+  });
+}
+
+function applyColors(c, force = false) {
   const root = document.documentElement.style;
-  if (!c || !state.tint) {
+  if (!c || (!state.tint && !force)) {
     root.removeProperty('--accent'); root.removeProperty('--accent-rgb'); root.removeProperty('--tint-rgb');
     return;
   }
@@ -1495,19 +1535,19 @@ function closeSettings() { $('#settings').classList.add('hidden'); if (hkRecordi
 function syncSeg() {
   document.querySelectorAll('#theme-seg button').forEach((b) => b.classList.toggle('active', b.dataset.theme === state.theme));
   document.querySelectorAll('#tint-seg button').forEach((b) => b.classList.toggle('active', (b.dataset.tint === 'on') === state.tint));
+  document.querySelectorAll('#sync-seg button').forEach((b) => b.classList.toggle('active', (b.dataset.sync === 'on') === !!state.albumSync));
 }
 function applyTheme() {
   document.body.classList.toggle('light', state.theme === 'light');
   document.body.classList.toggle('notint', !state.tint);
   api.setTheme(state.theme === 'light');
-  const t = current();
-  const a = t && state.albumById.get(t.album_id);
-  if (a) analyzeCover(a).then(applyColors); else applyColors(null);
+  refreshColors();
 }
 $('#settings-btn').onclick = openSettings;
 $('#settings-close').onclick = closeSettings;
 $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
 $('#theme-seg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.theme = b.dataset.theme; api.setSetting('theme', state.theme); applyTheme(); syncSeg(); };
+$('#sync-seg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.albumSync = b.dataset.sync === 'on'; api.setSetting('albumSync', state.albumSync); refreshColors(); syncSeg(); };
 $('#tint-seg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.tint = b.dataset.tint === 'on'; api.setSetting('tint', state.tint); applyTheme(); syncSeg(); };
 $('#folder-change').onclick = chooseFolder;
 $('#rescan-btn').onclick = () => { api.rescan(); closeSettings(); };
@@ -1738,6 +1778,7 @@ async function openEditAlbum(id) {
   $('#cover-query').value = `${a.artist === 'Various Artists' ? '' : a.artist} ${a.title}`.trim();
   $('#cover-results').innerHTML = '';
   $('#write-files').checked = !!(await api.getSetting('writeTags', false));
+  await openLook(a);
   await refreshFilesStatus();
   $('#edit-modal').classList.remove('hidden');
   if (!a.has_cover) searchCoversUI();
@@ -1773,6 +1814,86 @@ $('#undo-write').onclick = async () => {
   if (await afterFileWrite(r, 'Restored the original tags in')) { closeEdit(); }
 };
 function closeEdit() { $('#edit-modal').classList.add('hidden'); editAlbumId = null; }
+
+// ---- Album page look (colour + banner) ----
+const bannerUrl = (a) => (a?.has_banner ? `media://banner/${a.id}?v=${a.banner_v}` : null);
+function renderHeroBanner(a) {
+  const img = $('#hero-banner'), hero = $('.album-hero');
+  const u = bannerUrl(a);
+  hero.classList.toggle('has-banner', !!u);
+  if (u) { if (img.getAttribute('src') !== u) img.src = u; img.style.objectPosition = `50% ${a.banner_pos ?? 50}%`; }
+  else img.removeAttribute('src');
+}
+const look = { mode: 'auto', color: '#8b7cff', autoRgb: null };
+function syncLookUI() {
+  const a = state.albumById.get(editAlbumId);
+  document.querySelectorAll('#look-color-mode button').forEach((b) => b.classList.toggle('active', b.dataset.mode === look.mode));
+  $('#look-color').disabled = look.mode !== 'custom';
+  $('#look-color').value = look.color;
+  const has = !!a?.has_banner;
+  $('#look-banner-remove').classList.toggle('hidden', !has);
+  $('#look-pos-row').classList.toggle('hidden', !has);
+  $('#look-banner-pick').textContent = has ? 'Change image…' : 'Choose image…';
+  const pv = $('#look-preview');
+  const rgb = look.mode === 'custom' ? hexToRgb(look.color) : look.autoRgb;
+  if (rgb) pv.style.setProperty('--lp-rgb', rgb.join(',')); else pv.style.removeProperty('--lp-rgb');
+  const cu = a && coverUrl(a, 120);
+  pv.style.setProperty('--lp-cover', cu ? `url("${cu}")` : 'none');
+  pv.classList.toggle('banner', has);
+  if (has) { $('#look-preview-img').src = bannerUrl(a); $('#look-preview-img').style.objectPosition = `50% ${$('#look-banner-pos').value}%`; }
+}
+async function showBannerSize(a) {
+  const info = $('#look-banner-info');
+  info.textContent = '';
+  if (!a?.has_banner) return;
+  const img = new Image();
+  img.onload = () => {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    info.textContent = `${w} × ${h}${w < 1920 ? ' · a bit small, may look blurry on big screens' : ''}`;
+  };
+  img.src = bannerUrl(a);
+}
+async function openLook(a) {
+  look.mode = a.custom_color ? 'custom' : 'auto';
+  const auto = await analyzeCover(a);
+  look.autoRgb = auto?.tintHero || null;
+  look.color = a.custom_color || (look.autoRgb ? rgbToHex(look.autoRgb) : '#8b7cff');
+  $('#look-banner-pos').value = a.banner_pos ?? 50;
+  syncLookUI();
+  showBannerSize(a);
+}
+async function saveLook(id, a) {
+  const ch = {};
+  const color = look.mode === 'custom' ? look.color : null;
+  if ((color || null) !== (a.custom_color || null)) ch.color = color;
+  const pos = +$('#look-banner-pos').value;
+  if (a.has_banner && pos !== (a.banner_pos ?? 50)) ch.bannerPos = pos;
+  if (Object.keys(ch).length) await api.setAlbumLook(id, ch);
+}
+$('#look-color-mode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; look.mode = b.dataset.mode; syncLookUI(); };
+$('#look-color').oninput = (e) => { look.color = e.target.value; syncLookUI(); };
+$('#look-banner-pos').oninput = (e) => { $('#look-preview-img').style.objectPosition = `50% ${e.target.value}%`; };
+$('#look-banner-pick').onclick = async () => {
+  const id = editAlbumId;
+  const r = await api.setBannerFile(id);
+  if (!r) return;
+  await loadAlbums();
+  const a = state.albumById.get(id);
+  $('#look-banner-pos').value = a?.banner_pos ?? 50;
+  syncLookUI();
+  showBannerSize(a);
+  if (state.view === 'album' && state.detailAlbum?.id === id) renderHeroBanner(a);
+  toast('Banner added');
+};
+$('#look-banner-remove').onclick = async () => {
+  const id = editAlbumId;
+  await api.removeBanner(id);
+  await loadAlbums();
+  syncLookUI();
+  showBannerSize(null);
+  if (state.view === 'album' && state.detailAlbum?.id === id) renderHeroBanner(state.albumById.get(id));
+  toast('Banner removed');
+};
 async function searchCoversUI() {
   const box = $('#cover-results');
   box.innerHTML = '<div class="hint">Searching…</div>';
@@ -1794,6 +1915,41 @@ $('#cover-search').onclick = searchCoversUI;
 $('#cover-query').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchCoversUI(); });
 $('#edit-cancel').onclick = closeEdit;
 $('#edit-modal').addEventListener('click', (e) => { if (e.target.id === 'edit-modal') closeEdit(); });
+// Paste a copied picture as the cover or the banner.
+async function pasteAlbumImage(target) {
+  const id = editAlbumId;
+  if (!id) return;
+  const r = await api.pasteAlbumImage(id, target);
+  if (r?.error) { toast(r.error); return; }
+  await loadAlbums();
+  const a = state.albumById.get(id);
+  if (target === 'banner') {
+    $('#look-banner-pos').value = a?.banner_pos ?? 50;
+    syncLookUI();
+    showBannerSize(a);
+    if (state.view === 'album' && state.detailAlbum?.id === id) renderHeroBanner(a);
+    toast("Banner pasted");
+  } else {
+    $('#edit-cover-img').src = coverUrl(a, 600);
+    editCoverUrl = null;
+    syncLookUI();
+    toast('Cover pasted');
+  }
+}
+$('#edit-cover-paste').onclick = () => pasteAlbumImage('cover');
+$('#look-banner-paste').onclick = () => pasteAlbumImage('banner');
+// Ctrl+V in Edit album (outside a text box): ask whether it's the cover or the banner.
+document.addEventListener('keydown', (e) => {
+  if ($('#edit-modal').classList.contains('hidden') || !(e.ctrlKey && e.key.toLowerCase() === 'v')) return;
+  if (e.target.matches('input[type=text], input:not([type]), textarea')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const r = $('#edit-modal .modal-card').getBoundingClientRect();
+  showMenu(r.left + r.width / 2 - 100, r.top + 120, [
+    { icon: I.album, label: 'Use as album cover', fn: () => pasteAlbumImage('cover') },
+    { icon: I.edit, label: 'Use as banner', fn: () => pasteAlbumImage('banner') },
+  ]);
+}, true);
 $('#edit-cover-file').onclick = async () => {
   if (await api.setCoverFile(editAlbumId)) {
     await loadAlbums();
@@ -1818,6 +1974,7 @@ $('#edit-save').onclick = async () => {
     if (Object.keys(changed).length) await api.setAlbumInfo(id, changed);
     if (editKind !== (a.custom_kind || '')) await api.setAlbumKind(id, editKind || null);
     if (editCoverUrl) await api.setCoverUrl(id, editCoverUrl);
+    await saveLook(id, a);
     if ($('#write-files').checked) {
       btn.textContent = 'Writing to files…';
       const r = await api.writeAlbumToFiles(id);
@@ -3711,6 +3868,7 @@ window.addEventListener('keydown', (e) => {
     api.getSetting('sort', 'artist'), api.getSetting('shuffle', false), api.getSetting('repeat', 'off'),
   ]);
   Object.assign(state, { folder, theme, tint, sort, shuffle, repeat });
+  state.albumSync = !!(await api.getSetting('albumSync', false));
   state.scanning = await api.isScanning();
   $('#sort').value = sort;
   setVolume(volume, false);

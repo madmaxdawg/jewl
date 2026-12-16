@@ -151,7 +151,7 @@ svg { width: 20px; height: 20px; fill: currentColor; flex-shrink: 0; }
 #view-album { padding: 0; }
 .album-hero { position: relative; display: flex; align-items: flex-end; gap: 28px; padding: 54px 32px 28px; overflow: hidden; }
 .hero-bg { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(var(--hero-rgb, var(--accent-rgb)), .55), rgba(var(--hero-rgb, var(--accent-rgb)), .12) 70%, transparent); z-index: 0; }
-.album-hero > *:not(.hero-bg) { position: relative; z-index: 1; }
+.album-hero > *:not(.hero-bg):not(.hero-banner) { position: relative; z-index: 1; }
 .back-btn { position: absolute !important; top: 14px; left: 18px; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; display: flex; align-items: center; justify-content: center; }
 .back-btn:hover { background: rgba(0,0,0,.55); }
 .hero-cover { width: 232px; height: 232px; border-radius: 12px; object-fit: cover; box-shadow: var(--shadow); background: var(--bg-3); flex-shrink: 0; }
@@ -957,3 +957,52 @@ body.mini #btn-focus { display: none; }
 #song-file { word-break: break-all; margin-top: -10px; }
 #song-note { margin-top: 18px; }
 #song-modal .modal-foot .spacer { flex: 1; }
+
+/* Album page banner */
+.hero-banner { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; display: none; }
+.album-hero.has-banner .hero-banner { display: block; }
+/* The banner (and its dark overlay) fades out at the bottom into the track list instead of ending in a hard edge. */
+.album-hero.has-banner .hero-banner, .album-hero.has-banner .hero-bg {
+  bottom: auto; height: calc(100% + 130px); /* runs on under the first songs so the fade has room */
+  -webkit-mask-image: linear-gradient(180deg, #000 35%, rgba(0,0,0,.6) 62%, rgba(0,0,0,.2) 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 35%, rgba(0,0,0,.6) 62%, rgba(0,0,0,.2) 82%, transparent 100%);
+}
+.album-hero.has-banner { overflow: visible; z-index: 0; }
+#view-album:has(.album-hero.has-banner) { overflow-x: hidden; }
+#view-album:has(.album-hero.has-banner) > :not(.album-hero):not(.reorder-bar) { position: relative; z-index: 1; }
+.album-hero.has-banner .eyebrow { color: rgba(255,255,255,.85); }
+.album-hero.has-banner .hero-bg { background: linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,.28) 55%, rgba(0,0,0,.08)); }
+.album-hero.has-banner .hero-info { color: #fff; text-shadow: 0 1px 12px rgba(0,0,0,.45); }
+.album-hero.has-banner .hero-meta { color: rgba(255,255,255,.82); }
+.album-hero.has-banner .hero-actions .ghost-btn, .album-hero.has-banner .hero-actions .icon-btn:not(.on) { color: #fff; }
+.album-hero.has-banner .hero-actions .ghost-btn { background: rgba(0,0,0,.35); }
+
+/* Edit album: page look */
+.look-box { background: var(--bg-3); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px; }
+.look-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.look-name { width: 64px; color: var(--text-2); font-size: 13px; }
+.look-box .ghost-btn { background: var(--bg-hover); }
+#look-color { width: 38px; height: 28px; padding: 0; border: none; border-radius: 6px; background: none; cursor: pointer; }
+#look-color:disabled { opacity: .35; cursor: default; }
+#look-color::-webkit-color-swatch-wrapper { padding: 0; } #look-color::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 6px; }
+#look-banner-pos { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.look-preview { position: relative; height: 84px; border-radius: 8px; overflow: hidden; background: linear-gradient(180deg, rgb(var(--lp-rgb, var(--accent-rgb))), var(--bg-2)); }
+.look-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+.look-preview.banner img { display: block; }
+.look-preview .lp-shade { position: absolute; inset: 0; }
+.look-preview.banner .lp-shade { background: linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.1)); }
+.look-preview .lp-cover { position: absolute; left: 12px; bottom: 10px; width: 56px; height: 56px; border-radius: 5px; background: var(--lp-cover) center/cover, var(--bg-3); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.look-preview .lp-lines { position: absolute; left: 80px; bottom: 16px; display: grid; gap: 6px; }
+.look-preview .lp-lines i { display: block; height: 9px; width: 140px; border-radius: 5px; background: rgba(255,255,255,.85); }
+.look-preview .lp-lines i + i { width: 80px; opacity: .6; }
+
+/* Album colour across the whole app */
+body.album-sync { --tint-rgb: var(--sync-rgb); }
+body.album-sync #topbar { background: linear-gradient(rgba(var(--sync-rgb), .7), rgba(var(--sync-rgb), .7)), var(--bg); border-bottom-color: transparent; }
+body.album-sync #filterbar { background: linear-gradient(rgba(var(--sync-rgb), .7), rgba(var(--sync-rgb), .7)), var(--bg); border-bottom-color: transparent; }
+body.album-sync #content { background: linear-gradient(180deg, rgba(var(--sync-rgb), .7), rgba(var(--sync-rgb), .4) 55%, rgba(var(--sync-rgb), .3)), var(--bg); }
+body.album-sync.notint #playerbar { background: linear-gradient(90deg, rgba(var(--tint-rgb), .55), rgba(var(--tint-rgb), .25)), var(--bg-2); }
+body.album-sync .hero-bg { background: linear-gradient(180deg, rgba(var(--hero-rgb, var(--accent-rgb)), .35), transparent 80%); }
+body.album-sync .album-hero.has-banner .hero-bg { background: linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,.28) 55%, rgba(0,0,0,.08)); }
+
+.edit-cover .row-btns { display: flex; gap: 6px; justify-content: center; }

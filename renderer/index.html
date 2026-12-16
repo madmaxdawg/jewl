@@ -155,6 +155,7 @@
     <!-- Album detail -->
     <section id="view-album" class="view hidden">
       <div class="album-hero">
+        <img class="hero-banner" id="hero-banner" alt="" />
         <div class="hero-bg"></div>
         <button class="back-btn" id="album-back" title="Back"></button>
         <img class="hero-cover" id="hero-cover" alt="" />
@@ -496,6 +497,12 @@
         <button data-theme="dark">Dark</button>
         <button data-theme="light">Light</button>
       </div>
+      <label>Album colour across the app</label>
+      <div class="seg" id="sync-seg">
+        <button data-sync="on">On</button>
+        <button data-sync="off">Off</button>
+      </div>
+      <p class="hint">When on, the whole app (top bar, background, buttons and player bar) takes the colour of the playing album — or of the album whose page you have open.</p>
       <label>Player bar color</label>
       <div class="seg" id="tint-seg">
         <button data-tint="on">From album art</button>
@@ -526,7 +533,7 @@
       <div class="edit-grid">
         <div class="edit-cover">
           <img id="edit-cover-img" alt="" />
-          <button class="ghost-btn small" id="edit-cover-file">Choose image…</button>
+          <div class="row-btns"><button class="ghost-btn small" id="edit-cover-file">Choose image…</button><button class="ghost-btn small" id="edit-cover-paste" title="Paste a picture from the clipboard (Ctrl+V)">Paste</button></div>
         </div>
         <div class="edit-fields">
           <label>Title</label><input class="text-input" id="edit-title" />
@@ -546,6 +553,30 @@
             <button class="ghost-btn small" id="edit-tagfix">Fix tags from MusicBrainz…</button>
           </div>
         </div>
+      </div>
+      <label>Album page look</label>
+      <div class="look-box">
+        <div class="look-row">
+          <span class="look-name">Colour</span>
+          <div class="seg" id="look-color-mode">
+            <button data-mode="auto">From cover</button>
+            <button data-mode="custom">Custom</button>
+          </div>
+          <input type="color" id="look-color" title="Pick a colour" />
+        </div>
+        <div class="look-row">
+          <span class="look-name">Banner</span>
+          <button class="ghost-btn small" id="look-banner-pick">Choose image…</button>
+          <button class="ghost-btn small" id="look-banner-paste" title="Paste a picture from the clipboard (Ctrl+V)">Paste</button>
+          <button class="ghost-btn small hidden" id="look-banner-remove">Remove</button>
+          <span class="hint" id="look-banner-info"></span>
+        </div>
+        <div class="look-row hidden" id="look-pos-row">
+          <span class="look-name">Position</span>
+          <span class="hint">Top</span><input type="range" id="look-banner-pos" min="0" max="100" step="1" /><span class="hint">Bottom</span>
+        </div>
+        <div class="look-preview" id="look-preview"><img id="look-preview-img" alt="" /><div class="lp-shade"></div><div class="lp-cover"></div><div class="lp-lines"><i></i><i></i></div></div>
+        <p class="hint">A banner fills the area behind the cover and album name. Best size: a wide image of at least <b>2560 × 800</b> (about 3:1). Copied a picture? Press <b>Ctrl+V</b> anywhere in this window. The edges get trimmed depending on the window size, so keep the important part in the middle.</p>
       </div>
       <label>Music files</label>
       <div class="files-box">
