@@ -1,10 +1,11 @@
 <p align="center"><img src="docs/icon.png" width="96" alt="Jewl"></p>
 <h1 align="center">Jewl</h1>
-<p align="center">A gapless music player for the music on your PC. Free, offline, Windows.</p>
+<p align="center">A gapless music player for the music on your computer. Free, offline, for Windows and Linux.</p>
 
 <p align="center"><img src="docs/screenshot-tour.png" width="800" alt="Jewl's album library"></p>
 
 ## Download
+### Windows
 1. Go to [**Releases**](../../releases/latest) and download **`Jewl-Setup.exe`**.
 2. Double-click it. Jewl installs (no admin needed), adds Start menu and desktop shortcuts, and opens.
 3. Windows may say *"Windows protected your PC"*, because the app isn't signed with a paid certificate. Click
@@ -13,9 +14,18 @@
 To uninstall, use Windows Settings → Apps → Jewl. Your library and stats stay in `%APPDATA%\Music Player` in case you
 reinstall. Prefer no installer? Download `Jewl-windows.zip` instead, unzip it anywhere and run `Jewl.exe`.
 
+### Linux
+1. Go to [**Releases**](../../releases/latest) and download **`Jewl-linux.AppImage`**.
+2. Make it runnable: right-click it → **Properties** → **Permissions** → tick **Is executable** (or run
+   `chmod +x Jewl-linux.AppImage`).
+3. Double-click it. It's one file that runs as it is; put it anywhere, for example in a folder called `Apps`.
+
+Your library and stats live in `~/.config/Music Player`. To remove Jewl, delete the AppImage.
+
 The first time it opens, Jewl walks you through picking your music folder and shows you around.
 
-**Needs:** Windows 10 or 11 (64-bit) and music files on your PC (MP3, FLAC, WAV, AAC/M4A, OGG, Opus, Apple Lossless).
+**Needs:** Windows 10 or 11 (64-bit), or 64-bit Linux (tested on Fedora with KDE Plasma), and music files on your
+computer (MP3, FLAC, WAV, AAC/M4A, OGG, Opus, Apple Lossless).
 Jewl doesn't stream anything and never moves your files.
 
 ## What it does
@@ -43,8 +53,13 @@ album or artist name is sent.
 - `npm run dist` makes `dist/Jewl-Setup.exe` (one-click installer, built with electron-builder/NSIS) and
   `dist/Jewl-windows.zip` (portable). Upload both to a GitHub release; keep the names so the download links keep working.
   To release a new version, bump `"version"` in `package.json` first.
+- On Linux, `npm run dist:linux` makes `dist/Jewl-linux.AppImage`. Upload it to the same release as the Windows files.
 
-Your library database, cover cache, playlists, stats and settings live in `%APPDATA%\Music Player`, separate from
+On Linux, Discord status works with the normal, Flatpak and Snap versions of Discord. Global hotkeys go through the
+desktop's shortcut service, so KDE Plasma or GNOME may ask you once to allow them.
+
+Your library database, cover cache, playlists, stats and settings live in `%APPDATA%\Music Player`
+(`~/.config/Music Player` on Linux), separate from
 the app, so rebuilding or updating keeps them.
 
 ## First launch

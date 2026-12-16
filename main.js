@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Tray, Menu, nativeImage, globalShortcut, session, clipboard } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Tray, Menu, nativeImage, globalShortcut, session, clipboard, Notification } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import ffmpegStatic from 'ffmpeg-static';
 import { Library, NATIVE_CODECS } from './library.js';
 import { DiscordPresence } from './discord.js';
@@ -30,7 +31,13 @@ const applyDiscordSetting = () => discord.configure(library.getSetting('discordE
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ID = 'com.jewl.player';
-app.setAppUserModelId(APP_ID);
+const IS_WIN = process.platform === 'win32';
+const IS_LINUX = process.platform === 'linux';
+if (IS_WIN) app.setAppUserModelId(APP_ID);
+// Linux: global hotkeys go through the desktop's shortcut service (needed on Wayland, e.g. KDE Plasma and GNOME).
+if (IS_LINUX) app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
+// The app icon: .ico on Windows, .png everywhere else.
+const APP_ICON = path.join(__dirname, ...(IS_WIN ? ['icon.ico'] : ['renderer', 'icon.png']));
 
 // Installed (packaged) Jewl: keep a Start Menu shortcut, and point an existing desktop shortcut at this Jewl.exe.
 // Both carry the app ID, which is how Windows knows to show "Jewl" and the diamond in the taskbar and media popup.
@@ -92,8 +99,9 @@ function updateTray() {
   ]));
 }
 function createTray() {
-  const img = nativeImage.createFromPath(path.join(__dirname, 'icon.ico'));
-  tray = new Tray(img.isEmpty() ? nativeImage.createFromPath(path.join(__dirname, 'renderer', 'icon.png')).resize({ width: 16 }) : img);
+  const img = nativeImage.createFromPath(APP_ICON);
+  const fallback = () => nativeImage.createFromPath(path.join(__dirname, 'renderer', 'icon.png')).resize({ width: 16 });
+  tray = new Tray(img.isEmpty() ? fallback() : IS_WIN ? img : img.resize({ width: 32, quality: 'best' }));
   tray.on('click', () => (win?.isVisible() && win.isFocused() ? win.hide() : showWindow()));
   updateTray();
 }
@@ -119,7 +127,23 @@ function registerHotkeys() {
   }
 }
 
-// ---------- start with Windows ----------
+// ---------- start with Windows / start at login on Linux ----------
+// Linux has no login-item API in Electron, so Jewl writes a standard autostart entry instead.
+const LINUX_AUTOSTART = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'autostart', 'jewl.desktop');
+// An AppImage runs from a temporary folder; $APPIMAGE is the real file to launch.
+const launchPath = () => process.env.APPIMAGE || process.execPath;
+function applyLinuxAutostart(s) {
+  try {
+    if (!s.openAtLogin) { fs.rmSync(LINUX_AUTOSTART, { force: true }); return; }
+    const q = (a) => `"${a.replace(/(["\\`$])/g, '\\$1')}"`;
+    fs.mkdirSync(path.dirname(LINUX_AUTOSTART), { recursive: true });
+    fs.writeFileSync(LINUX_AUTOSTART, [
+      '[Desktop Entry]', 'Type=Application', 'Name=Jewl', 'Comment=Music player',
+      `Exec=${q(launchPath())}${s.startHidden ? ' --hidden' : ''}`,
+      'X-GNOME-Autostart-enabled=true', '',
+    ].join('\n'));
+  } catch (e) { console.warn('autostart', e.message); }
+}
 function loginSettings() {
   return {
     available: app.isPackaged,
@@ -130,6 +154,7 @@ function loginSettings() {
 function applyLoginSettings() {
   if (!app.isPackaged) return; // only the installed Jewl.exe registers itself
   const s = loginSettings();
+  if (IS_LINUX) return applyLinuxAutostart(s);
   app.setLoginItemSettings({ openAtLogin: s.openAtLogin, path: process.execPath, args: s.startHidden ? ['--hidden'] : [] });
 }
 
@@ -277,7 +302,7 @@ function createWindow() {
     minWidth: 760, minHeight: 520,
     backgroundColor: '#0e0e11',
     title: 'Jewl',
-    icon: path.join(__dirname, 'icon.ico'),
+    icon: APP_ICON,
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#00000000', symbolColor: '#d8d8de', height: 44 },
     show: false,
@@ -308,7 +333,9 @@ function createWindow() {
     if (!trayHintShown && !library.getSetting('trayHintShown', false)) {
       trayHintShown = true;
       library.setSetting('trayHintShown', true);
-      tray.displayBalloon({ iconType: 'info', title: 'Jewl is still running', content: 'Music keeps playing here. Right-click the diamond to pause, skip or quit.' });
+      const title = 'Jewl is still running', content = 'Music keeps playing here. Right-click the diamond to pause, skip or quit.';
+      if (IS_WIN) tray.displayBalloon({ iconType: 'info', title, content });
+      else if (Notification.isSupported()) new Notification({ title, body: content, icon: APP_ICON, silent: true }).show();
     }
   });
   // Mouse back/forward side buttons (Windows sends these as app commands)
@@ -655,7 +682,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('app:info', () => ({
-    version: app.getVersion(), data: app.getPath('userData'), exe: app.isPackaged ? process.execPath : null,
+    version: app.getVersion(), data: app.getPath('userData'), exe: app.isPackaged ? launchPath() : null, platform: process.platform,
     electron: process.versions.electron, folder: library.getSetting('musicFolder'),
   }));
   ipcMain.handle('app:openPath', (_e, p) => shell.openPath(p));

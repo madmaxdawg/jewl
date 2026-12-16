@@ -7,17 +7,18 @@ import { fileURLToPath } from 'node:url';
 export const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
-/** Packages Jewl into `outDir` and returns the folder that contains Jewl.exe. */
-export async function packJewl(outDir) {
+/** Packages Jewl into `outDir` and returns the folder that contains Jewl.exe (or `jewl` on Linux). */
+export async function packJewl(outDir, platform = 'win32') {
+  const win = platform === 'win32';
   fs.rmSync(outDir, { recursive: true, force: true });
   const [out] = await packager({
     dir: root,
     out: outDir,
     name: 'Jewl',
-    executableName: 'Jewl',
-    platform: 'win32',
+    executableName: win ? 'Jewl' : 'jewl',
+    platform,
     arch: 'x64',
-    icon: path.join(root, 'icon.ico'),
+    ...(win ? { icon: path.join(root, 'icon.ico') } : {}),
     overwrite: true,
     prune: true,
     // ffmpeg must live outside the asar archive so it can be run.

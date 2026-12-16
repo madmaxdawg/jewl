@@ -3,6 +3,16 @@ import net from 'node:net';
 
 const OP = { HANDSHAKE: 0, FRAME: 1, CLOSE: 2, PING: 3, PONG: 4 };
 
+// Where Discord listens. Windows: a named pipe. Linux/Mac: a socket file, in a folder that depends on how
+// Discord was installed (normal, Flatpak or Snap). Each place has numbers 0-9 (one per running Discord).
+function ipcPaths() {
+  const n = [...Array(10).keys()];
+  if (process.platform === 'win32') return n.map((i) => `\\\\?\\pipe\\discord-ipc-${i}`);
+  const base = process.env.XDG_RUNTIME_DIR || process.env.TMPDIR || process.env.TMP || process.env.TEMP || '/tmp';
+  const dirs = [base, `${base}/app/com.discordapp.Discord`, `${base}/app/dev.vencord.Vesktop`, `${base}/snap.discord`, '/tmp'];
+  return [...new Set(dirs)].flatMap((d) => n.map((i) => `${d}/discord-ipc-${i}`));
+}
+
 export class DiscordPresence {
   constructor() {
     this.clientId = null;
@@ -28,8 +38,9 @@ export class DiscordPresence {
   connect(pipe = 0) {
     clearTimeout(this.retryTimer);
     if (!this.clientId) return;
-    if (pipe > 9) { this.setStatus('discord-not-running'); this.retryTimer = setTimeout(() => this.connect(0), 20000); return; }
-    const sock = net.createConnection(`\\\\?\\pipe\\discord-ipc-${pipe}`);
+    const paths = ipcPaths();
+    if (pipe >= paths.length) { this.setStatus('discord-not-running'); this.retryTimer = setTimeout(() => this.connect(0), 20000); return; }
+    const sock = net.createConnection(paths[pipe]);
     let opened = false;
     sock.once('connect', () => {
       opened = true;

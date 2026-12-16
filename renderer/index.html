@@ -461,7 +461,7 @@
       </div>
       <div class="set-page" data-page="info" hidden>
         <label>Global hotkeys</label>
-        <p class="hint">These work everywhere in Windows, even while you're gaming or Jewl is in the tray. Click a shortcut to change it.</p>
+        <p class="hint" id="hk-hint">These work everywhere in Windows, even while you're gaming or Jewl is in the tray. Click a shortcut to change it.</p>
         <label class="check"><input type="checkbox" id="hk-enabled" /> Use global hotkeys</label>
         <div id="hotkey-list" class="hotkey-list"></div>
         <div class="row-btns"><button class="ghost-btn small" id="hk-reset">Reset to defaults</button></div>
@@ -510,7 +510,7 @@
       </div>
       <label>Background</label>
       <label class="check"><input type="checkbox" id="bg-tray" /> Keep playing in the tray when I close the window</label>
-      <label class="check"><input type="checkbox" id="bg-login" /> Start Jewl when Windows starts</label>
+      <label class="check"><input type="checkbox" id="bg-login" /> <span id="bg-login-text">Start Jewl when Windows starts</span></label>
       <label class="check indent"><input type="checkbox" id="bg-hidden" /> Start minimized to the tray</label>
       <p class="hint" id="bg-hint"></p>
       <label>Smart playlists</label>

@@ -1,15 +1,17 @@
 {
   "name": "music-player",
   "productName": "Jewl",
+  "desktopName": "jewl.desktop",
   "version": "1.0.0",
-  "description": "A gapless music player for the music on your PC",
+  "description": "A gapless music player for the music on your computer",
   "main": "main.js",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "electron .",
     "build": "node scripts/build.mjs",
-    "dist": "node scripts/dist.mjs"
+    "dist": "node scripts/dist.mjs",
+    "dist:linux": "node scripts/dist-linux.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
@@ -20,8 +22,13 @@
     "appId": "com.jewl.player",
     "productName": "Jewl",
     "copyright": "© 2026 Jewl",
-    "directories": { "output": "dist" },
-    "win": { "icon": "icon.ico", "executableName": "Jewl" },
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "icon.ico",
+      "executableName": "Jewl"
+    },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
@@ -34,6 +41,25 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "artifactName": "Jewl-Setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "renderer/icon.png",
+      "executableName": "jewl",
+      "category": "Audio",
+      "synopsis": "A gapless music player for the music on your computer",
+      "desktop": {
+        "entry": {
+          "Name": "Jewl",
+          "StartupWMClass": "Jewl"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "appImage": {
+      "artifactName": "Jewl-linux.AppImage"
     }
   },
   "dependencies": {

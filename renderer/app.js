@@ -1,6 +1,22 @@
 import { Engine } from './engine.js';
 import { initEq } from './eq.js';
 
+// Words that depend on the computer Jewl runs on (Windows or Linux).
+const IS_WIN = window.api.platform === 'win32';
+const OS = {
+  fileManager: IS_WIN ? 'File Explorer' : 'file manager',
+  startWith: IS_WIN ? 'Start Jewl with Windows' : 'Start Jewl when you log in',
+  startHint: IS_WIN ? 'Starting with Windows' : 'Starting when you log in',
+  everywhere: IS_WIN ? 'everywhere in Windows' : 'everywhere on your computer',
+};
+if (!IS_WIN) {
+  document.querySelector('#folder-open')?.setAttribute('title', `Show in ${OS.fileManager}`);
+  const login = document.querySelector('#bg-login-text');
+  if (login) login.textContent = 'Start Jewl when I log in';
+  const hk = document.querySelector('#hk-hint');
+  if (hk) hk.innerHTML = hk.innerHTML.replace('everywhere in Windows', OS.everywhere);
+}
+
 // ---------------------------------------------------------------------------
 // Icons
 // ---------------------------------------------------------------------------
@@ -3100,7 +3116,7 @@ async function renderBackgroundSettings() {
   $('#bg-hidden').checked = s.startHidden;
   $('#bg-login').disabled = !s.available;
   $('#bg-hidden').disabled = !s.available || !s.openAtLogin;
-  $('#bg-hint').textContent = s.available ? '' : 'Starting with Windows works in the installed Jewl (not when running from the code folder).';
+  $('#bg-hint').textContent = s.available ? '' : `${OS.startHint} works in the installed Jewl (not when running from the code folder).`;
 }
 for (const [id, key] of [['#bg-tray', 'closeToTray'], ['#bg-login', 'openAtLogin'], ['#bg-hidden', 'startHidden']]) {
   $(id).onchange = async (e) => { await api.setBackground({ [key]: e.target.checked }); renderBackgroundSettings(); };
@@ -3484,7 +3500,7 @@ $('#folder-dirs').addEventListener('contextmenu', (e) => {
     { icon: I.play, label: 'Play folder', fn: () => playFolder(rel) },
     { icon: I.shuffle, label: 'Shuffle folder', fn: () => playFolder(rel, true) },
     { icon: I.addQueue, label: 'Add to queue', fn: () => { queueTracks(folderTracksDeep(rel), false); toast(`Added “${d.dataset.dir}” to the queue`); } },
-    { icon: I.folder, label: 'Show in File Explorer', fn: () => api.openPath(folderAbs(rel)) },
+    { icon: I.folder, label: `Show in ${OS.fileManager}`, fn: () => api.openPath(folderAbs(rel)) },
   ]);
 });
 $('#folder-files').addEventListener('dblclick', (e) => { const r = e.target.closest('.trow'); if (r) { playTracksAt(state.folderFiles, +r.dataset.i); state.source = state.folderPath.split('\\').pop() || 'Music folder'; } });
@@ -3720,7 +3736,7 @@ function renderOnboarding() {
         <label class="switch"><input type="checkbox" id="ob-discord"><span></span></label>
       </div>
       <div class="ob-pref">
-        <div><b>Start Jewl with Windows</b><small>Opens quietly in the tray so your music and hotkeys are ready.</small></div>
+        <div><b>${OS.startWith}</b><small>Opens quietly in the tray so your music and hotkeys are ready.</small></div>
         <label class="switch"><input type="checkbox" id="ob-login"><span></span></label>
       </div>`;
     const syncTheme = () => document.querySelectorAll('#ob-theme button').forEach((b) => b.classList.toggle('active', b.dataset.theme === state.theme));
@@ -3792,7 +3808,7 @@ const TOUR = [
   { sel: '#btn-lyrics', title: 'Synced lyrics', text: 'Lyrics scroll along with the song and you can click a line to jump there. Press <kbd>L</kbd>.' },
   { sel: '#btn-queue', title: 'Now playing & up next', text: 'See what’s coming up, drag songs to reorder them, shuffle what’s left, or save the queue as a playlist. Press <kbd>Q</kbd>.' },
   { sel: '#btn-mini', title: 'Mini player', text: 'Shrinks Jewl to a small always-on-top player with volume. Press <kbd>M</kbd>.' },
-  { sel: '#btn-more', title: 'Sound & extras', text: 'The <b>equalizer</b>, the <b>visualizer</b>, and <b>output device</b>, to send music to your headphones or speakers without changing the Windows default.' },
+  { sel: '#btn-more', title: 'Sound & extras', text: `The <b>equalizer</b>, the <b>visualizer</b>, and <b>output device</b>, to send music to your headphones or speakers without changing the ${IS_WIN ? 'Windows' : 'system'} default.` },
   { sel: '#settings-btn', title: 'Settings & hotkeys', text: 'Change your music folder, theme and Discord status. <b>Global hotkeys</b> work even while you’re gaming: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> play/pause, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd> next. Customize them under Shortcuts & info.' },
 ];
 const tour = { i: 0, open: false, stops: [] };

@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const inv = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('api', {
+  platform: process.platform, // 'win32', 'linux' or 'darwin'
   // library
   getAlbums: inv('lib:getAlbums'),
   getAlbumTracks: inv('lib:getAlbumTracks'),
