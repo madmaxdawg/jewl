@@ -2,7 +2,7 @@
   "name": "music-player",
   "productName": "Jewl",
   "desktopName": "jewl.desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A gapless music player for the music on your computer",
   "main": "main.js",
   "private": true,
