@@ -6,9 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { packJewl, root } from './pack.mjs';
+import { buildCdHelper } from './build-cd.mjs';
 
 const distDir = path.join(root, 'dist');
 const work = path.join(distDir, 'work-linux');
+buildCdHelper(); // reads audio CDs
 console.log('Packaging...');
 const out = await packJewl(work, 'linux');
 

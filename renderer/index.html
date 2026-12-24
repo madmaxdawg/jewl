@@ -10,7 +10,7 @@
 <body>
   <!-- Title bar / top navigation -->
   <header id="topbar">
-    <div class="brand"><img class="brand-icon" src="icon.png" alt="" />Jewl</div>
+    <div class="brand"><img class="brand-icon" src="icon.png" alt="" /><span>Jewl</span></div>
     <nav class="tabs">
       <button class="tab active" data-view="albums">Albums</button>
       <button class="tab" data-view="artists">Artists</button>
@@ -18,6 +18,8 @@
       <button class="tab" data-view="playlists">Playlists</button>
       <button class="tab" data-view="folders">Folders</button>
       <button class="tab" data-view="stats">Stats</button>
+      <button class="tab" data-view="shelf">Shelf</button>
+      <button class="tab hidden" id="tab-cd" data-view="cd">CD</button>
     </nav>
     <div class="search">
       <svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.25 4.24-1.42 1.42-4.24-4.25A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
@@ -232,6 +234,87 @@
             </div>
           </div>
           <div id="pl-tracks" class="tracklist"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CD shelf -->
+    <section id="view-shelf" class="view hidden">
+      <div class="grid-head shelf-head"><h2 class="section-title">CD shelf</h2><span class="count" id="shelf-count"></span>
+        <div class="head-actions">
+          <label class="fb-label" for="shelf-sort">Sort</label>
+          <select id="shelf-sort" class="fb-select">
+            <option value="artist">Artist</option><option value="title">Album title</option><option value="year">Release year</option>
+            <option value="added">Recently added</option><option value="color">Colour</option>
+          </select>
+          <label class="check hidden" id="shelf-letters-box"><input type="checkbox" id="shelf-letters" /> Letters</label>
+          <div class="seg" id="shelf-layout"><button data-layout="spines">Spines</button><button data-layout="covers">Covers</button></div>
+          <button class="primary-btn small" id="shelf-add">Add CDs</button>
+        </div></div>
+      <div id="shelf-rows" class="shelf-rows hidden"></div>
+      <div id="shelf-empty" class="shelf-empty">
+        <div class="shelf-rows" aria-hidden="true"></div>
+        <h3>Your shelf is empty</h3>
+        <p>Put the CDs you own on it. Pick them from your library, or find the ones that aren’t in it.<span id="shelf-tip"> CDs you put in the drive are added by themselves.</span></p>
+        <div class="row-btns"><button class="primary-btn" id="shelf-empty-lib">Pick from my library</button><button class="ghost-btn" id="shelf-empty-search">Search for a CD</button></div>
+      </div>
+    </section>
+
+    <!-- Audio CD (the tab shows up when a CD drive is connected) -->
+    <section id="view-cd" class="view hidden">
+      <div class="cd-ambient" id="cd-ambient"></div>
+      <div class="cd-stage">
+        <div class="cd-deck" id="cd-deck">
+          <i class="cd-screw"></i><i class="cd-screw"></i><i class="cd-screw"></i><i class="cd-screw"></i>
+          <span class="cd-brand">Jewl</span><span class="cd-model">Compact disc player</span>
+          <div class="cd-well">
+            <div class="cd-floor"></div>
+            <div class="cd-rail"></div>
+            <div class="cd-spindle"></div>
+            <div class="cd-shadow" id="cd-shadow"></div>
+            <div class="cd-slot" id="cd-slot" title="Play / Pause">
+              <div class="cd-disc" id="cd-disc">
+                <div class="cd-metal"></div>
+                <img class="cd-art" id="cd-art" alt="" />
+                <div class="cd-print"><b id="cd-print-title"></b><span id="cd-print-artist"></span></div>
+                <div class="cd-hub"></div>
+              </div>
+              <div class="cd-sheen"></div>
+              <div class="cd-gloss"></div>
+              <div class="cd-laser"></div>
+              <div class="cd-clamp"></div>
+            </div>
+          </div>
+          <div class="cd-lid" id="cd-lid"><div class="cd-glare"></div></div>
+        </div>
+        <div class="cd-side">
+          <div class="cd-lcd">
+            <div class="cd-lcd-top">
+              <span class="ann" id="cd-l-play">Play</span><span class="ann" id="cd-l-pause">Pause</span>
+              <span class="ann" id="cd-l-shuffle">Shuffle</span><span class="ann" id="cd-l-repeat">Repeat</span><span class="ann" id="cd-l-one">1</span>
+              <span class="ann right" id="cd-l-total">Total</span><span class="ann" id="cd-l-remain">Remain</span><span class="ann" id="cd-l-disc">Disc</span>
+            </div>
+            <div class="cd-lcd-main">
+              <div class="cd-field"><small>Track</small><div class="cd-digits" id="cd-num"></div></div>
+              <button class="cd-field" id="cd-time" title="Time played / left in the song / left on the disc"><small>Min<span>Sec</span></small>
+                <div class="cd-digits"><span id="cd-min"></span><i class="cd-colon"></i><span id="cd-sec"></span></div></button>
+              <canvas id="cd-bars" width="168" height="90"></canvas>
+            </div>
+            <div class="cd-text" id="cd-text"></div>
+            <div class="cd-grid" id="cd-grid"></div><span class="cd-more" id="cd-more">▸</span>
+          </div>
+          <div class="cd-keys">
+            <button id="cd-prev" title="Previous (Ctrl+Left)"></button>
+            <button id="cd-play" class="wide" title="Play (Space)"></button>
+            <button id="cd-next" title="Next (Ctrl+Right)"></button>
+            <button id="cd-eject" class="eject" title="Eject the disc"></button>
+          </div>
+          <div class="cd-info">
+            <h1 id="cd-title"></h1>
+            <div class="cd-artist" id="cd-artist"></div>
+            <div class="cd-metaline"><span id="cd-meta"></span><span class="cd-links"><button class="link-btn hidden" id="cd-shelf"></button><button class="link-btn hidden" id="cd-face" title="Choose what the spinning disc looks like">Disc picture</button><button class="link-btn hidden" id="cd-fix"></button></span></div>
+          </div>
+          <div class="cd-list" id="cd-list"></div>
         </div>
       </div>
     </section>
@@ -513,6 +596,13 @@
       <label class="check"><input type="checkbox" id="bg-login" /> <span id="bg-login-text">Start Jewl when Windows starts</span></label>
       <label class="check indent"><input type="checkbox" id="bg-hidden" /> Start minimized to the tray</label>
       <p class="hint" id="bg-hint"></p>
+      <div id="cd-settings">
+        <label>Audio CDs</label>
+        <label class="check"><input type="checkbox" id="cd-open" /> Open the CD screen when I put in a disc</label>
+        <label class="check"><input type="checkbox" id="cd-auto" /> Start playing it by itself (unless something is already playing)</label>
+        <label class="check"><input type="checkbox" id="cd-shelve" /> Put it on my CD shelf</label>
+        <p class="hint">Album names and covers come from MusicBrainz and the Cover Art Archive. Only the lengths of the songs on the disc are sent.</p>
+      </div>
       <label>Smart playlists</label>
       <div id="smart-settings" class="smart-settings"></div>
       <label>Discord status</label>
@@ -736,6 +826,70 @@
       <div class="tour-foot">
         <button class="link-btn" id="tour-skip">Skip tour</button>
         <div class="ob-btns"><button class="ghost-btn small" id="tour-back">Back</button><button class="primary-btn small" id="tour-next">Next</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CD shelf: hover preview, open jewel case, adding CDs -->
+  <div id="shelf-peek" class="hidden"></div>
+  <div id="case-modal" class="modal hidden">
+    <div class="case-wrap" role="dialog" aria-label="CD">
+      <div class="case-jewel" id="case-jewel">
+        <div class="case-tray" id="case-tray">
+          <div class="case-slot">
+            <div class="cd-disc" id="case-disc"><div class="cd-metal"></div><img class="cd-art" id="case-art" alt="" /><div class="cd-print"><b id="case-print"></b></div><div class="cd-hub"></div></div>
+            <div class="cd-sheen"></div><div class="cd-gloss"></div>
+          </div>
+          <div class="case-hub"></div>
+        </div>
+        <div class="case-lid"><div class="case-front" id="case-front"></div><div class="case-page" id="case-page"></div></div>
+      </div>
+      <div class="case-foot">
+        <span class="case-note" id="case-note"></span>
+        <button class="primary-btn" id="case-cd">Play the CD</button>
+        <button class="primary-btn" id="case-lib">Play from my library</button>
+        <button class="icon-btn big" id="case-more" title="More"></button>
+        <button class="ghost-btn" id="case-close">Close</button>
+      </div>
+    </div>
+  </div>
+  <div id="shelf-modal" class="modal hidden">
+    <div class="modal-card sa-card">
+      <div class="set-head"><h2>Add CDs</h2><div class="seg" id="sa-tabs"><button data-pane="library">From my library</button><button data-pane="search">Search</button></div></div>
+      <div id="sa-library">
+        <div class="folder-row"><input class="text-input" id="sa-filter" placeholder="Find an album" spellcheck="false" /><label class="check"><input type="checkbox" id="sa-lossless" /> Hide MP3s</label></div>
+        <div class="sa-list" id="sa-list"></div>
+      </div>
+      <div id="sa-search" class="hidden">
+        <div class="folder-row"><input class="text-input" id="sa-query" placeholder="Album and artist, or the barcode number" spellcheck="false" /><button class="ghost-btn" id="sa-go">Search</button></div>
+        <div class="sa-list" id="sa-found"><div class="empty">Look up a CD by name, or type the number under the barcode on its back.</div></div>
+        <button class="link-btn" id="sa-hand">Not there? Add it by hand</button>
+      </div>
+      <div class="modal-foot"><button class="ghost-btn" id="sa-close">Done</button><button class="primary-btn" id="sa-add">Add CDs</button></div>
+    </div>
+  </div>
+
+  <div id="shcover-modal" class="modal hidden">
+    <div class="modal-card shc-card">
+      <h2>Change cover</h2>
+      <p class="hint">Click a cover to use it, or use a picture of your own.</p>
+      <div class="folder-row"><input class="text-input" id="shc-query" placeholder="Artist and album" spellcheck="false" /><button class="ghost-btn" id="shc-search">Search</button></div>
+      <div id="shc-results" class="cover-results"></div>
+      <div class="modal-foot"><button class="link-btn" id="shc-reset">Go back to the original cover</button><button class="ghost-btn" id="shc-file">Choose a file…</button><button class="ghost-btn" id="shc-paste">Paste a picture</button><button class="ghost-btn" id="shc-cancel">Cancel</button></div>
+    </div>
+  </div>
+
+  <!-- Line up your own picture of a CD -->
+  <div id="cdface-modal" class="modal hidden">
+    <div class="modal-card cdface-card">
+      <h2>Line up the disc</h2>
+      <p class="hint">Drag the picture and zoom until the disc fills the circle and its hole sits in the middle.</p>
+      <div class="cdface-stage" id="cdface-stage"><img id="cdface-img" alt="" draggable="false" /><div class="cdface-ring"></div></div>
+      <label for="cdface-zoom">Zoom</label>
+      <input type="range" id="cdface-zoom" min="0" max="1" step="0.001" />
+      <div class="modal-foot">
+        <button class="ghost-btn" id="cdface-cancel">Cancel</button>
+        <button class="primary-btn" id="cdface-save">Use this picture</button>
       </div>
     </div>
   </div>

@@ -8,6 +8,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prestart": "node scripts/build-cd.mjs",
     "start": "electron .",
     "build": "node scripts/build.mjs",
     "dist": "node scripts/dist.mjs",

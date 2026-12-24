@@ -33,6 +33,8 @@ Jewl doesn't stream anything and never moves your files.
 - **Your library, organized**: albums, artists (with photos and bios), songs, playlists, smart playlists and a folder view.
 - **Focus mode & synced lyrics**: big album art and lyrics that scroll along with the song.
 - **Stats & weekly recap**: what you listened to this week, compared with the weeks before.
+- **CD shelf**: a shelf for the CDs you own, with cases you can open.
+- **Plays CDs** (Linux): put one in and a CD player appears, with the disc spinning inside.
 - **Equalizer, visualizer, mini player** and a choice of output device.
 - **Discord status**: "Listening to Jewl" on your profile (you can turn it off).
 - **Global hotkeys**: control music while gaming (Ctrl+Alt+P, Ctrl+Alt+→ …), customizable.
@@ -42,8 +44,9 @@ Jewl doesn't stream anything and never moves your files.
 
 ## Privacy
 Everything stays on your PC. Jewl only goes online to look up things you'd expect: lyrics (LRCLIB), artist photos and
-bios (Deezer, Wikipedia), missing covers (Apple Music), tag fixes (MusicBrainz), and your Discord status. Only the song,
-album or artist name is sent.
+bios (Deezer, Wikipedia), missing covers (Apple Music), tag fixes (MusicBrainz), CD names and covers (MusicBrainz, Cover Art Archive), and your
+Discord status. Only the song, album or artist name is sent; for a CD, the lengths of its songs. Searching for a CD to put
+on your shelf sends what you typed to Apple Music, or to MusicBrainz if it's a barcode.
 
 ---
 
@@ -53,6 +56,8 @@ album or artist name is sent.
 - `npm run dist` makes `dist/Jewl-Setup.exe` (one-click installer, built with electron-builder/NSIS) and
   `dist/Jewl-windows.zip` (portable). Upload both to a GitHub release; keep the names so the download links keep working.
   To release a new version, bump `"version"` in `package.json` first.
+- Reading CDs needs a small helper, `native/jewl-cd.c`. On Linux, `npm start` and `npm run dist:linux` compile it for you
+  (needs `gcc`). No drive? Set `JEWL_FAKE_CD` to a folder that stands in for one; the format is at the top of that file.
 - On Linux, `npm run dist:linux` makes `dist/Jewl-linux.AppImage`. Upload it to the same release as the Windows files.
 
 On Linux, Discord status works with the normal, Flatpak and Snap versions of Discord. Global hotkeys go through the
@@ -137,6 +142,23 @@ Settings → Shortcuts & info → *Take the tour again*.
   lists the ones that need it): finds the album on MusicBrainz (sends only the album title and artist), matches your songs
   by title and length, and shows a preview of the track/disc numbers, year, release type, titles and cover before anything
   changes. *Apply to files* writes them into the files after backing up the old tags; undo it from Edit album.
+- **Shelf**: the CDs you own, standing on a shelf as spines or covers. *Add CDs* picks albums from your library (tick *Hide MP3s*
+  to skip downloads), or finds ones that aren't in it by name or barcode; right-click any album → *Put on the CD shelf* works
+  too. A disc you put in the drive goes on the shelf by itself (Settings → *Audio CDs*); discs of the same set share a case,
+  and one you took off the shelf stays off unless you click *Add to shelf* on the CD screen. Click a CD to open its case: play it from your library,
+  or from the disc when it's in the drive. Sort by artist, title, year, recently added or colour; *Letters* turns the A–Z dividers on or off. The search box filters it.
+  Right-click a CD (or the cover or disc in its open case) to change its cover or disc picture, even without the disc;
+  Jewl finds the disc in your photo and lines it up. iPhone photos (HEIC) work too. A CD from your library follows
+  its album's cover until you give it its own.
+  The shelf is saved in `shelf.json` in Jewl's data folder; taking a CD off it never touches your music.
+- **CD** (Linux; the tab appears when a CD drive is connected): put in a disc and Jewl opens the CD player, drops the disc in
+  and starts playing, unless something is already playing. The disc spins slower towards the end and the red dot shows where
+  the laser is, like in a real player. Click the disc to play or pause, a number on the display to jump to that song, and the
+  clock to switch between time played, time left in the song and time left on the disc. ⏏ opens the drive.
+  Names come from MusicBrainz (or the disc's own CD-Text) and are remembered for next time; *Wrong album?* lets you pick
+  another match. The disc shows a picture of the real one when somebody has added it to the Cover Art Archive, otherwise the
+  album cover. *Disc picture* (or right-click the disc) switches between them or uses your own photo or scan. Songs play straight from the disc without gaps. CDs aren't counted in Stats and can't go in playlists.
+  Settings → *Audio CDs* turns off opening or playing by itself.
 - **Output device** (⋯ in the player bar → *Output device…*, or Settings): play through speakers, headphones, etc. without
   changing the Windows default. Jewl remembers the choice and falls back to the default when that device is unplugged.
 

@@ -53,6 +53,35 @@ export class Engine extends EventTarget {
   }
 
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+  /** The CD in the drive is one long stream (songs are positions in it), so a single <audio> element plays the whole disc. */
+  openDisc(src) {
+    if (this.disc?.src === src) return this.disc;
+    this.closeDisc();
+    const el = new Audio();
+    el.crossOrigin = 'anonymous';
+    el.preload = 'auto';
+    el.src = src;
+    const node = this.ctx.createMediaElementSource(el);
+    node.connect(this.input);
+    const disc = this.disc = { src, el, node };
+    disc.ready = new Promise((res, rej) => {
+      el.addEventListener('loadedmetadata', res, { once: true });
+      el.addEventListener('error', () => rej(new Error('Could not read the disc')), { once: true });
+    });
+    disc.ready.catch(() => { if (this.disc === disc) this.closeDisc(); });
+    el.addEventListener('ended', () => { if (this.cur?.el === el) this.onEnded(); });
+    return disc;
+  }
+  closeDisc() {
+    const d = this.disc;
+    if (!d) return;
+    if (this.cur?.cd) this.stop();
+    this.disc = null;
+    d.el.pause();
+    d.el.removeAttribute('src');
+    d.el.load();
+    d.node.disconnect();
+  }
   isLong(t) { return (t.duration || 0) > LONG_TRACK; }
 
   load(track) {
@@ -88,7 +117,20 @@ export class Engine extends EventTarget {
     if (autoplay) this.ctx.resume(); else await this.ctx.suspend();
     this.emit('loading', true);
     try {
-      if (this.isLong(track)) {
+      if (track.cd) {
+        const { el, node, ready } = this.openDisc(track.src);
+        await ready;
+        if (token !== this.token) return;
+        await new Promise((res, rej) => {
+          el.addEventListener('seeked', res, { once: true });
+          el.addEventListener('error', () => rej(new Error('Could not read the disc')), { once: true });
+          el.addEventListener('emptied', res, { once: true });
+          el.currentTime = track.start + offset;
+        });
+        if (token !== this.token) return;
+        this.cur = { track, kind: 'element', cd: true, el, node, base: track.start, dur: track.duration };
+        if (this.playing) el.play().catch(() => {});
+      } else if (this.isLong(track)) {
         const el = new Audio();
         el.crossOrigin = 'anonymous';
         el.preload = 'auto';
@@ -140,7 +182,7 @@ export class Engine extends EventTarget {
     const c = this.cur;
     if (!c || c.kind !== 'buffer') return;
     const nt = this.getNext();
-    if (!nt || this.isLong(nt)) return;
+    if (!nt || nt.cd || this.isLong(nt)) return;
     const myToken = this.nextToken;
     // Only decode the next song near the end of this one, so two full songs aren't held in memory the whole time.
     const remain = c.startAt + c.dur - this.ctx.currentTime;
@@ -185,6 +227,8 @@ export class Engine extends EventTarget {
     if (c.kind === 'buffer' && c.source) {
       try { c.source.stop(); } catch {}
       c.source.disconnect();
+    } else if (c.cd) {
+      c.el.pause(); // the disc stays open for the next song
     } else if (c.kind === 'element') {
       c.el.pause();
       c.el.removeAttribute('src');
@@ -195,6 +239,15 @@ export class Engine extends EventTarget {
 
   tick() {
     const c = this.cur;
+    if (c?.cd && !c.ended && this.playing && !c.el.seeking && c.el.currentTime >= c.base + c.dur - 0.01) {
+      const nt = this.getNext();
+      if (nt?.cd && nt.src === c.track.src && Math.abs(nt.start - (c.base + c.dur)) < 0.02) {
+        // The next song follows on the disc: just keep playing.
+        this.cur = { ...c, track: nt, base: nt.start, dur: nt.duration };
+        this.emit('trackchange', { track: nt, auto: true });
+      } else { c.el.pause(); this.onEnded(); }
+      return;
+    }
     if (!c || c.kind !== 'buffer' || c.ended || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     if (now < c.startAt + c.dur - 0.002) return;
@@ -244,7 +297,7 @@ export class Engine extends EventTarget {
   seek(t) {
     const c = this.cur;
     if (!c) return;
-    if (c.kind === 'element') { c.el.currentTime = Math.max(0, Math.min(t, c.dur - 0.1)); return; }
+    if (c.kind === 'element') { c.el.currentTime = (c.base || 0) + Math.max(0, Math.min(t, c.dur - 0.1)); return; }
     this.cancelNext();
     try { c.source.stop(); } catch {}
     c.source.disconnect();
@@ -255,7 +308,7 @@ export class Engine extends EventTarget {
   position() {
     const c = this.cur;
     if (!c) return 0;
-    if (c.kind === 'element') return c.el.currentTime;
+    if (c.kind === 'element') return c.cd ? Math.max(0, Math.min(c.el.currentTime - c.base, c.dur)) : c.el.currentTime;
     if (c.startAt == null) return 0;
     return Math.max(0, Math.min(this.ctx.currentTime - c.startAt, c.dur));
   }

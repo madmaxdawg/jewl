@@ -21,10 +21,11 @@ export async function packJewl(outDir, platform = 'win32') {
     ...(win ? { icon: path.join(root, 'icon.ico') } : {}),
     overwrite: true,
     prune: true,
-    // ffmpeg must live outside the asar archive so it can be run.
-    asar: { unpack: '**/node_modules/ffmpeg-static/**' },
+    // ffmpeg and the CD helper must live outside the asar archive so they can be run.
+    asar: { unpack: '{**/node_modules/ffmpeg-static/**,**/bin/jewl-cd}' },
     ignore: [
       /^\/scripts($|\/)/, /^\/assets($|\/)/, /^\/docs($|\/)/, /^\/dist($|\/)/, /^\/README\.md$/, /^\/LICENSE$/, /^\/\.gitignore$/,
+      /^\/native($|\/)/, ...(win ? [/^\/bin($|\/)/] : []),
       /^\/make-icon\.ps1$/, /^\/\.claude($|\/)/, /^\/\.git($|\/)/,
       // sql.js ships debug/browser builds we don't use; keep only sql-wasm.js + sql-wasm.wasm
       /^\/node_modules\/sql\.js\/dist\/(?!sql-wasm\.(js|wasm)$)/,

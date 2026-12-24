@@ -61,9 +61,10 @@ export async function searchLyrics({ title, artist, album, duration }) {
 }
 
 export async function getLyrics(library, trackId, { refresh = false } = {}) {
-  const t = library.get('SELECT path, title, artist, album, duration FROM tracks WHERE id=?', [trackId]);
+  // Songs on a CD aren't in the library: main.js passes { path: 'cd:…', title, artist, album, duration, cd: true } instead of an ID.
+  const t = typeof trackId === 'object' ? trackId : library.get('SELECT path, title, artist, album, duration FROM tracks WHERE id=?', [trackId]);
   if (!t) return { status: 'none' };
-  const local = (await fromSidecar(t.path)) || (await fromTags(t.path));
+  const local = t.cd ? null : (await fromSidecar(t.path)) || (await fromTags(t.path));
   if (local) return { status: 'ok', ...local };
   const cached = library.get('SELECT * FROM lyrics WHERE path=?', [t.path]);
   if (cached && !refresh && (cached.synced || cached.plain || cached.instrumental || Date.now() - cached.fetched_at < RETRY_MISSING_AFTER)) {

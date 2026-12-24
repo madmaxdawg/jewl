@@ -1,5 +1,7 @@
 import { Engine } from './engine.js';
 import { initEq } from './eq.js';
+import { initCd } from './cd.js';
+import { initShelf } from './shelf.js';
 
 // Words that depend on the computer Jewl runs on (Windows or Linux).
 const IS_WIN = window.api.platform === 'win32';
@@ -144,6 +146,7 @@ window.__mp = { engine, state }; // handy for debugging from DevTools
 async function loadAlbums() {
   state.albums = await api.getAlbums();
   state.albumById = new Map(state.albums.map((a) => [a.id, a]));
+  cdUI.registerAlbum(); // the CD in the drive isn't part of the library
 }
 
 function filteredAlbums() {
@@ -545,8 +548,9 @@ window.addEventListener('mouseup', (e) => {
 window.addEventListener('mousedown', (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(); });
 api.onNav?.((dir) => navGo(dir));
 
-const VIEWS = ['setup', 'albums', 'artists', 'album', 'songs', 'playlists', 'folders', 'stats', 'duplicates'];
+const VIEWS = ['setup', 'albums', 'artists', 'album', 'songs', 'playlists', 'folders', 'stats', 'duplicates', 'cd', 'shelf'];
 function showView(view) {
+  const from = state.view;
   if (state.view === 'album' && view !== 'album') exitReorder(false);
   if (view !== 'album' && view !== 'duplicates') state.prevView = view;
   state.view = view;
@@ -564,6 +568,8 @@ function showView(view) {
   if (view === 'folders') renderFolders();
   if (view === 'stats') renderStats();
   if (view === 'duplicates') renderDuplicates();
+  if (view === 'cd') cdUI.onShow(from);
+  if (view === 'shelf') shelfUI.render();
   if (view !== 'album' && view !== 'setup') recordNav(view === 'artists' ? { view, artist: state.artist } : { view });
   refreshColors();
 }
@@ -575,6 +581,7 @@ function rerenderCurrentView() {
   else if (state.view === 'playlists') renderPlaylists();
   else if (state.view === 'folders') renderFolders();
   else if (state.view === 'duplicates') renderDuplicates();
+  else if (state.view === 'shelf') shelfUI.render();
   else if (state.view === 'album' && state.detailAlbum && !state.reordering) {
     const a = state.albumById.get(state.detailAlbum.id);
     if (a) openAlbum(a.id, true); else showView(state.prevView);
@@ -587,6 +594,7 @@ function rerenderCurrentView() {
 async function openAlbum(id, keepScroll = false) {
   const a = state.albumById.get(id);
   if (!a) return;
+  if (a.cd) { showView('cd'); return; }
   const view = $('#view-album');
   const scroll = view.scrollTop;
   const tracks = await api.getAlbumTracks(id);
@@ -812,12 +820,14 @@ function setShuffle(on) {
   }
   engine.rescheduleNext();
   renderQueue();
+  cdUI.refresh();
 }
 
 function cycleRepeat() {
   state.repeat = { off: 'all', all: 'one', one: 'off' }[state.repeat];
   updateRepeatBtn();
   api.setSetting('repeat', state.repeat);
+  cdUI.refresh();
   engine.rescheduleNext();
 }
 
@@ -828,7 +838,7 @@ engine.addEventListener('trackchange', (e) => {
     if (state.repeat !== 'one') state.index = state.index + 1 < state.queue.length ? state.index + 1 : 0;
   }
   finishListen();
-  if (!state.resuming) {
+  if (!state.resuming && !track.cd) { // stats are about your library, so CDs aren't counted
     const listen = { id: null, secs: 0, trackId: track.id };
     state.listen = listen;
     api.recordPlay(track.id).then((id) => { listen.id = id; });
@@ -915,12 +925,13 @@ function updateBarFav() {
   const t = current();
   const a = t && state.albumById.get(t.album_id);
   const b = $('#pb-fav');
-  b.style.visibility = a ? '' : 'hidden';
+  b.style.visibility = a && !a.cd ? '' : 'hidden';
   b.innerHTML = a?.favorite ? I.heart : I.heartO;
   b.classList.toggle('on', !!a?.favorite);
 }
 
 async function toggleFavorite(id) {
+  if (state.albumById.get(id)?.cd) { toast('CDs can’t be favorites'); return; }
   const on = await api.toggleFavorite(id);
   const a = state.albumById.get(id);
   if (a) a.favorite = on ? 1 : 0;
@@ -1271,7 +1282,9 @@ $('#pb-album').onclick = () => { const t = current(); if (t) openAlbum(t.album_i
 $('#pb-artist').classList.add('link');
 $('#pb-artist').onclick = () => { const t = current(); if (t) { const a = state.albumById.get(t.album_id); goArtist(a?.artist || t.artist); } };
 
-function goArtist(name) { state.artist = name; showView('artists'); document.querySelector('.artist-item.active')?.scrollIntoView({ block: 'center' }); }
+function goArtist(name) {
+  if (current()?.cd && !artistsList().some(([n]) => n === name)) { showView('cd'); return; }
+  state.artist = name; showView('artists'); document.querySelector('.artist-item.active')?.scrollIntoView({ block: 'center' }); }
 
 function toggleMini(force) {
   const on = force ?? !document.body.classList.contains('mini');
@@ -1390,6 +1403,7 @@ function albumMenu(id, x, y) {
     { icon: I.playlist, label: 'Add to playlist…', fn: async () => playlistPicker((await api.getAlbumTracks(id)).map((t) => t.id), x, y) },
     '-',
     { icon: a?.favorite ? I.heart : I.heartO, label: a?.favorite ? 'Remove from favorites' : 'Add to favorites', fn: () => toggleFavorite(id) },
+    a && { icon: I.disc, label: shelfUI.forAlbum(a) ? 'Take off the CD shelf' : 'Put on the CD shelf', fn: () => shelfUI.toggleAlbum(a) },
     { icon: I.edit, label: 'Edit info & cover…', fn: () => openEditAlbum(id) },
     { icon: I.wrench, label: 'Fix tags from MusicBrainz…', fn: () => openTagFix(id) },
     { icon: I.album, label: `Release type: ${kindOf(a)}…`, fn: () => kindMenu(id, x, y) },
@@ -1410,6 +1424,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!$('#ctxmenu').classList.contains('hidden')) return hideMenu();
     if (!$('#prompt-modal').classList.contains('hidden')) return closePrompt(null);
+    if (cdUI.closeFace() || shelfUI.close()) return;
     if (!$('#smart-modal').classList.contains('hidden')) return closeSmartEditor();
     if (!$('#artist-photo-modal').classList.contains('hidden')) return closeArtistPhoto();
     if (!$('#tagfix-modal').classList.contains('hidden')) return closeTagFix();
@@ -1628,9 +1643,11 @@ function snapshot() {
     source: state.source || null,
   };
 }
-function saveState() { if (state.queue.length) api.setSetting('playerState', snapshot()); }
+// A CD can't be resumed later, so the queue from before it is kept instead.
+const canResume = () => state.queue.length && !state.queue.some((t) => t.cd);
+function saveState() { if (canResume()) api.setSetting('playerState', snapshot()); }
 setInterval(() => { if (engine.playing) saveState(); }, 5000);
-window.addEventListener('beforeunload', () => { finishListen(); if (state.queue.length) api.setSettingSync('playerState', snapshot()); });
+window.addEventListener('beforeunload', () => { finishListen(); if (canResume()) api.setSettingSync('playerState', snapshot()); });
 
 async function restoreState() {
   const s = await api.getSetting('playerState');
@@ -2872,6 +2889,7 @@ function updateFocus() {
   $('#fx-from').textContent = state.source ? `Playing from ${state.source}` : '';
   $('#fx-fav').innerHTML = a?.favorite ? I.heart : I.heartO;
   $('#fx-fav').classList.toggle('on', !!a?.favorite);
+  $('#fx-fav').style.visibility = a?.cd ? 'hidden' : '';
   $('#fx-play').innerHTML = engine.playing ? I.pause : I.play;
   updateFocusNext();
 }
@@ -3386,12 +3404,13 @@ $('#np-shuffle-up').onclick = () => {
   toast('Shuffled what’s up next');
 };
 $('#np-save').onclick = async () => {
-  if (!state.queue.length) return;
+  const songs = state.queue.filter((t) => !t.cd);
+  if (!songs.length) { if (state.queue.length) toast('Songs on a CD can’t be saved in a playlist'); return; }
   const name = await promptText('Save queue as playlist', state.source ? `${state.source} (queue)` : 'Queue');
   if (!name) return;
   const id = await api.createPlaylist(name);
-  await api.addToPlaylist(id, state.queue.map((t) => t.id));
-  toast(`Saved ${state.queue.length} songs as “${name}”`);
+  await api.addToPlaylist(id, songs.map((t) => t.id));
+  toast(`Saved ${songs.length} songs as “${name}”`);
 };
 $('#np-queue').addEventListener('contextmenu', (e) => {
   const row = e.target.closest('.trow');
@@ -3406,9 +3425,9 @@ $('#np-queue').addEventListener('contextmenu', (e) => {
       engine.rescheduleNext(); renderQueue();
     } },
     { icon: I.close, label: 'Remove from queue', fn: () => removeFromQueue(qi) },
-    { icon: I.playlist, label: 'Add to playlist…', fn: () => playlistPicker([t.id], e.clientX, e.clientY) },
+    !t.cd && { icon: I.playlist, label: 'Add to playlist…', fn: () => playlistPicker([t.id], e.clientX, e.clientY) },
     '-',
-    { icon: I.album, label: 'Go to album', fn: () => openAlbum(t.album_id) },
+    { icon: I.album, label: t.cd ? 'Go to the CD' : 'Go to album', fn: () => openAlbum(t.album_id) },
   ].filter(Boolean));
 });
 
@@ -3877,8 +3896,24 @@ window.addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Audio CDs
+// ---------------------------------------------------------------------------
+const cdUI = initCd({
+  engine, api, state, $, I, EQ, esc, fmt, toast, showMenu, showView, current, coverUrl, setQueue, playIndex, togglePlay, next, prev, restoreState,
+  // The CD's names or cover changed: show them everywhere.
+  onDetails() { updateNowPlaying(); renderQueue(); pushTray(); updateDiscord(); if (focusOpen() && state.lyricsOn) loadLyrics(true); },
+  onDisc: () => shelfUI.onDisc(),
+});
+const shelfUI = initShelf({ api, state, $, I, esc, fmt, toast, showMenu, promptText, coverUrl, sortKey, playAlbum, openAlbum, cd: cdUI });
+shelfUI.onShow((id) => { showView('shelf'); shelfUI.openCase(id); });
+$('#case-more').innerHTML = I.more;
+if (IS_WIN) $('#shelf-tip').classList.add('hidden');
+if (IS_WIN) $('#cd-settings').classList.add('hidden'); // reading CDs only works on Linux for now
+
 (async function boot() {
   initIcons();
+  shelfUI.boot();
   const [folder, volume, theme, tint, sort, shuffle, repeat] = await Promise.all([
     api.getFolder(), api.getSetting('volume', 0.8), api.getSetting('theme', 'dark'), api.getSetting('tint', true),
     api.getSetting('sort', 'artist'), api.getSetting('shuffle', false), api.getSetting('repeat', 'off'),
@@ -3911,9 +3946,11 @@ window.addEventListener('keydown', (e) => {
     // First run: the guided setup replaces the old single "choose a folder" screen.
     showView('albums');
     startOnboarding(0);
+    cdUI.boot();
     return;
   }
   showView('albums');
   if (onboarding === 'started') startOnboarding(2); // closed Jewl halfway through setup last time
   await restoreState();
+  await cdUI.boot();
 })();
